@@ -29,6 +29,8 @@ function getInitialLang(): Lang {
 function errorText(error: unknown, { errors }: Dictionary) {
   if (!(error instanceof ApiError)) return errors.unknown;
   if (error.status === 0) return errors.network;
+  if (error.detail === "LOGIN_BAD_CREDENTIALS") return errors.badCredentials;
+  if (error.detail === "REGISTER_USER_ALREADY_EXISTS") return errors.emailTaken;
   if (error.status === 409) return errors.alreadyReviewed;
   if (error.detail === "message_total_mismatch") return errors.totalMismatch;
   return errors.unknown;

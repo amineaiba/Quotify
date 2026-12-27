@@ -40,6 +40,7 @@ export type ConversationDetail = {
   id: string;
   channel: "whatsapp";
   client: Client;
+  status: ConversationStatus;
   messages: Message[];
   latest_quote: QuoteSummary | null;
 };

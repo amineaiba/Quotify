@@ -1,29 +1,36 @@
 import { useQuery } from "@tanstack/react-query";
-import { LinkButton } from "../../components/Button";
-import { Loading, LoadError } from "../../components/PageState";
-import { useI18n } from "../../lib/i18n/I18nContext";
+import { LoadError, Loading } from "../../components/PageState";
+import { conversationsApi } from "../../lib/conversations";
 import { quotesApi } from "../../lib/quotes";
+import { AgentOff } from "./AgentOff";
+import { LatestQuotes } from "./LatestQuotes";
+import { RecentConversations } from "./RecentConversations";
+import { Today } from "./Today";
+import { Waiting } from "./Waiting";
 
 export function Home() {
-  const { t } = useI18n();
-  const { data, error, refetch } = useQuery({ queryKey: ["summary"], queryFn: quotesApi.summary });
+  const summary = useQuery({ queryKey: ["summary"], queryFn: quotesApi.summary });
+  const held = useQuery({ queryKey: ["quotes", "pending"], queryFn: () => quotesApi.list("pending") });
+  const quotes = useQuery({ queryKey: ["quotes", "history", "all"], queryFn: () => quotesApi.list() });
+  const chats = useQuery({
+    queryKey: ["conversations", "all"],
+    queryFn: () => conversationsApi.list("all"),
+  });
 
-  if (error) return <LoadError error={error} onRetry={refetch} />;
-  if (!data) return <Loading />;
+  const failed = [summary, held, quotes, chats].find((query) => query.error && !query.data);
+  if (failed) return <LoadError error={failed.error} onRetry={() => failed.refetch()} />;
+  if (!summary.data || !held.data || !quotes.data || !chats.data) return <Loading />;
 
   return (
-    <div className="flex flex-col items-start gap-5">
-      <h2 className="text-xl">
-        {data.held_count ? t.home.held(data.held_count) : t.home.nothingHeld}
-      </h2>
-      {data.held_count > 0 && (
-        <LinkButton to="/review" variant="primary">
-          {t.home.open}
-        </LinkButton>
-      )}
-      <div className="flex flex-col gap-1 text-ink-2">
-        <p>{t.home.sentToday(data.quotes_sent_today)}</p>
-        <p>{t.home.confirmedToday(data.orders_confirmed_today)}</p>
+    <div className="flex max-w-7xl flex-col gap-8">
+      <AgentOff />
+      <div className="flex flex-col gap-8 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
+        <Waiting replies={held.data} />
+        <div className="flex flex-col gap-8 lg:grid lg:grid-cols-2 lg:items-start xl:flex xl:items-stretch">
+          <Today summary={summary.data} />
+          <RecentConversations conversations={chats.data.slice(0, 4)} />
+          <LatestQuotes quotes={quotes.data.filter((quote) => quote.status !== "pending").slice(0, 4)} />
+        </div>
       </div>
     </div>
   );

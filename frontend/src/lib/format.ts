@@ -22,15 +22,3 @@ export function formatDateTime(iso: string, lang: Lang) {
     hourCycle: "h23",
   });
 }
-
-/** Two-letter avatar initials from a name, or the first two digits of a phone number. */
-export function initials(name: string | null, phoneNumber: string) {
-  if (name) {
-    const parts = name.trim().split(/\s+/);
-    return parts
-      .slice(0, 2)
-      .map((p) => p[0]?.toUpperCase())
-      .join("");
-  }
-  return phoneNumber.replace(/\D/g, "").slice(-2);
-}

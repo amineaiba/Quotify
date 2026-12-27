@@ -1,7 +1,5 @@
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
-export const NETWORK_ERROR = "Cannot reach the server. Check your connection and try again.";
-
 export class ApiError extends Error {
   status: number;
   detail: string;
@@ -19,19 +17,13 @@ export function setAccessToken(token: string | null) {
   accessToken = token;
 }
 
-/** `detail` is a string, a list of validation errors (422), or `{code, reason}` (fastapi-users). */
+/** The error code, when the backend sends one. The dashboard words the message itself. */
 async function parseErrorDetail(res: Response): Promise<string> {
   try {
     const { detail } = await res.json();
-    if (typeof detail === "string") return detail;
-    if (Array.isArray(detail)) {
-      const messages = detail.map((e) => e?.msg).filter((m) => typeof m === "string");
-      if (messages.length) return messages.join(". ");
-    }
-    if (typeof detail?.reason === "string") return detail.reason;
-    return res.statusText || `Request failed (${res.status})`;
+    return typeof detail === "string" ? detail : "";
   } catch {
-    return res.statusText || `Request failed (${res.status})`;
+    return "";
   }
 }
 
@@ -40,7 +32,7 @@ async function send(path: string, init: RequestInit): Promise<Response> {
   try {
     return await fetch(`${API_URL}${path}`, init);
   } catch {
-    throw new ApiError(0, NETWORK_ERROR);
+    throw new ApiError(0, "");
   }
 }
 

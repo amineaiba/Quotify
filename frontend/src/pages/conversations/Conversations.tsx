@@ -1,28 +1,41 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { useParams } from "react-router-dom";
+import { Split } from "../../components/Split";
 import { conversationsApi, type ConversationFilter } from "../../lib/conversations";
-import { ConversationsFilterTabs } from "./ConversationsFilterTabs";
+import { matches } from "../../lib/search";
 import { ConversationsList } from "./ConversationsList";
+import { Thread } from "./Thread";
 
+/** `/inbox` is the list, `/inbox/:id` opens a chat. Large screens always show one. */
 export function Conversations() {
+  const { id } = useParams();
   const [filter, setFilter] = useState<ConversationFilter>("all");
-
-  const conversationsQuery = useQuery({
+  const [search, setSearch] = useState("");
+  const query = useQuery({
     queryKey: ["conversations", filter],
     queryFn: () => conversationsApi.list(filter),
   });
+  const found = query.data?.filter(({ client }) => matches(search, client.name, client.phone_number));
+  const currentId = id ?? found?.[0]?.id;
 
   return (
-    <div className="flex max-w-4xl flex-col gap-5">
-      <ConversationsFilterTabs active={filter} onChange={setFilter} />
-
-      {conversationsQuery.isLoading && <p className="text-sm text-ink-3">Loading…</p>}
-      {conversationsQuery.isError && (
-        <p className="text-sm text-alert">Couldn't load conversations. Try reloading the page.</p>
-      )}
-      {conversationsQuery.data && (
-        <ConversationsList conversations={conversationsQuery.data} />
-      )}
-    </div>
+    <Split
+      open={!!id}
+      list={
+        <ConversationsList
+          conversations={found}
+          error={query.error}
+          onRetry={query.refetch}
+          filter={filter}
+          onFilter={setFilter}
+          search={search}
+          onSearch={setSearch}
+          currentId={currentId}
+        />
+      }
+    >
+      {currentId && <Thread key={currentId} id={currentId} />}
+    </Split>
   );
 }

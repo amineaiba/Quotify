@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { ConversationStatus } from "../lib/conversations";
 import { useI18n } from "../lib/i18n/I18nContext";
 import type { QuoteStatus } from "../lib/quotes";
 import { paperClass, quotePaper, type Paper } from "../lib/styles";
@@ -17,4 +18,15 @@ export function Tag({ paper, children }: { paper: Paper; children: ReactNode }) 
 export function QuoteStatusTag({ status }: { status: QuoteStatus }) {
   const { t } = useI18n();
   return <Tag paper={quotePaper[status]}>{t.quote.status[status]}</Tag>;
+}
+
+const CONVERSATION_PAPER: Record<ConversationStatus, Paper> = {
+  held: "yellow",
+  quoted: "blue",
+  open: "plain",
+};
+
+export function ConversationStatusTag({ status }: { status: ConversationStatus }) {
+  const { t } = useI18n();
+  return <Tag paper={CONVERSATION_PAPER[status]}>{t.inbox.status[status]}</Tag>;
 }
