@@ -265,6 +265,8 @@ export const fr = {
       low_confidence: "L'agent n'est pas sûr de cette réponse. Vérifiez-la avant l'envoi.",
       rate_limited:
         "Ce client a envoyé beaucoup de messages en peu de temps. L'agent vous laisse la main.",
+      price_mismatch: "Les prix de ce message ne correspondent pas au devis calculé. Corrigez-les ou refusez la réponse.",
+      asks_owner: "Le client demande une chose que vous seul pouvez décider. Écrivez votre réponse dans le message.",
       unknown: "Cette réponse attend votre accord.",
     },
     reply: "Votre réponse sur WhatsApp",

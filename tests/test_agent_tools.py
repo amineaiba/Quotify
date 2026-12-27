@@ -93,8 +93,7 @@ async def test_dispatch_confirm_order_creates_order(session):
 
     result = await dispatch(session, "confirm_order", {}, conversation.id)
 
-    assert "order_id" in result
-    assert result["status"] == "confirmed"
+    assert result == {"status": "confirmed", "total": 9500}
 
 
 async def test_dispatch_confirm_order_no_quote_returns_error(session):

@@ -35,7 +35,7 @@ export async function write() {
 
   await scenario("a paused agent stays quiet, and after Resume it answers again", async () => {
     const before = (await sentTexts()).length;
-    await whatsapp(NUMBER, "Nadia Meziane", "Et la livraison à Oran ?");
+    await whatsapp(NUMBER, "Nadia Meziane", "Vous faites des banderoles à Oran ?");
     await bubble(desk, "à Oran").waitFor();
     // The live update came at least one poll later: a reply would be there by now.
     assert.equal((await sentTexts()).length, before);
@@ -43,7 +43,7 @@ export async function write() {
     await button(desk, "Mettre en pause").waitFor();
     await row.getByText("Agent en pause").waitFor({ state: "detached" });
     assert.equal((await sentTexts()).length, before);
-    await whatsapp(NUMBER, "Nadia Meziane", "Et la livraison à Alger ?");
+    await whatsapp(NUMBER, "Nadia Meziane", "Vous faites des banderoles à Alger ?");
     await until("reply", async () => (await sentTexts()).length === before + 1);
   });
 

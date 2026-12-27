@@ -2,7 +2,7 @@ import uuid
 
 import pytest
 
-from app.core.exceptions import QuoteNotPending
+from app.core.exceptions import MessageTotalMismatch, QuoteNotPending
 from app.models.business import Business, Client
 from app.models.conversation import Channel, Conversation
 from app.models.quote import HoldReason, QuoteStatus
@@ -118,6 +118,16 @@ async def test_approve_quote_sets_final_message_and_status(session):
     assert approved.status == QuoteStatus.approved
     assert approved.final_message == "9500 DA, livraison incluse"
     assert approved.reviewed_at is not None
+
+
+async def test_approve_quote_refuses_another_total(session):
+    conversation = await _make_conversation(session)
+    quote = await save_quote(
+        session, conversation.id, "9500 DA", 92, [_LINE], QuoteStatus.pending
+    )
+
+    with pytest.raises(MessageTotalMismatch):
+        await approve_quote(session, quote, "Flyers : 9 500 DA. Total : 11 100 DA")
 
 
 async def test_approve_quote_raises_when_not_pending(session):

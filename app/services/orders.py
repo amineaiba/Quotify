@@ -1,40 +1,47 @@
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import func, select, update
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import NoConfirmableQuote, OrderAlreadyExists
+from app.core.exceptions import EarlierQuoteLeftOut, NoConfirmableQuote, OrderAlreadyExists
 from app.models.business import Client
 from app.models.conversation import Conversation
 from app.models.order import Order, OrderStatus
-from app.models.quote import HAS_PRICE_LINES, Quote, QuoteStatus
+from app.models.quote import Quote
+from app.services.quotes import sent_quotes
 
 
 async def confirm_order(session: AsyncSession, conversation_id: uuid.UUID) -> Order:
     """Creates an Order from the priced quote the client received last.
 
+    Refused when the quote before it, not ordered, has items that this one lacks.
     Not committed: the order is stored together with the reply that announces it.
     """
-    stmt = (
-        select(Quote)
-        .where(
-            Quote.conversation_id == conversation_id,
-            Quote.status.in_((QuoteStatus.auto_sent, QuoteStatus.approved)),
-            HAS_PRICE_LINES,
-        )
-        # An approved quote is sent when reviewed, not when drafted.
-        .order_by(func.coalesce(Quote.reviewed_at, Quote.created_at).desc(), Quote.id.desc())
-        .limit(1)
-    )
-    quote = (await session.execute(stmt)).scalar_one_or_none()
-    if quote is None:
+    quotes = await sent_quotes(session, conversation_id, limit=2)
+    if not quotes:
         raise NoConfirmableQuote()
+    quote, *earlier = quotes
 
-    existing = await session.execute(select(Order).where(Order.quote_id == quote.id))
-    if existing.scalar_one_or_none() is not None:
+    ordered = set(
+        await session.scalars(
+            select(Order.quote_id).where(Order.quote_id.in_([q.id for q in quotes]))
+        )
+    )
+    if quote.id in ordered:
         raise OrderAlreadyExists()
+
+    item_ids = {line["item_id"] for line in quote.lines}
+    left_out = [
+        line["name"]
+        for q in earlier
+        if q.id not in ordered
+        for line in q.lines
+        if line["item_id"] not in item_ids
+    ]
+    if left_out:
+        raise EarlierQuoteLeftOut(left_out)
 
     conversation = await session.get(Conversation, conversation_id)
     order = Order(

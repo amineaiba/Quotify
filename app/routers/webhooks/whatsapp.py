@@ -143,7 +143,12 @@ async def _reply_to_message(
                 raise
 
             hold_reason: HoldReason | None = None
-            if await is_rate_limited(conversation_id):
+            rate_limited = await is_rate_limited(conversation_id)
+            if reply.price_mismatch:
+                hold_reason = HoldReason.price_mismatch
+            elif reply.asks_owner:
+                hold_reason = HoldReason.asks_owner
+            elif rate_limited:
                 hold_reason = HoldReason.rate_limited
             elif mode == AgentMode.ask_always:
                 hold_reason = HoldReason.ask_always

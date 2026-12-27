@@ -4,7 +4,7 @@ import { Button } from "../../components/Button";
 import { useConfirm } from "../../components/Confirm";
 import { Slip } from "../../components/Slip";
 import { useToast } from "../../components/Toast";
-import { hasAmount, updateAmounts } from "../../lib/amounts";
+import { hasTotal, updateAmounts } from "../../lib/amounts";
 import { useI18n } from "../../lib/i18n/I18nContext";
 import { reducedMotion } from "../../lib/motion";
 import { quotesApi, type QuoteListItem } from "../../lib/quotes";
@@ -79,7 +79,7 @@ export function HeldReply({ reply, gone, onDone }: HeldReplyProps) {
   let blocked: string | null = null;
   if (totals.some((value) => !value)) blocked = t.review.missingPrice;
   else if (!message.trim()) blocked = t.review.emptyMessage;
-  else if (hasPrice && !hasAmount(message, total)) blocked = t.review.missingTotal(price(total));
+  else if (hasPrice && !hasTotal(message, total)) blocked = t.review.missingTotal(price(total));
 
   return (
     <article

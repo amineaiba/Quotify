@@ -264,6 +264,8 @@ export const en: Dictionary = {
       ask_always: "You asked to check every reply.",
       low_confidence: "The agent isn't sure about this reply. Check it before you send.",
       rate_limited: "This client sent many messages in a short time. The agent left this one to you.",
+      price_mismatch: "The prices in this message don't match the calculated quote. Fix them or reject the reply.",
+      asks_owner: "The client asks something only you can answer. Write your answer in the reply.",
       unknown: "This reply is waiting for your OK.",
     },
     reply: "Your WhatsApp reply",

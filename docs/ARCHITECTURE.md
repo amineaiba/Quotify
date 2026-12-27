@@ -134,7 +134,7 @@ erDiagram
         string final_message "nullable — set when staff approves (the text that was sent)"
         int confidence "nullable — agent's self-reported 0-100 score"
         string status "pending | approved | rejected | auto_sent"
-        string hold_reason "nullable — low_confidence | rate_limited | ask_always"
+        string hold_reason "nullable — low_confidence | rate_limited | ask_always | price_mismatch | asks_owner"
         json lines "nullable — price breakdown, with the totals the owner sent"
         datetime created_at
         datetime reviewed_at "nullable — set on approve or reject"
@@ -185,11 +185,12 @@ sequenceDiagram
         L->>G: generate_content(history)
         G-->>L: text or function_call(s)
         L->>T: dispatch(name, args, conversation_id)
-        T->>DB: search_catalog / calc_price / confirm_order
+        T->>DB: search_catalog / calc_price / confirm_order / ask_owner
         DB-->>T: rows / tiers / order
         T-->>L: result (or caught domain error)
     end
-    L-->>R: AgentReply(status, message, lines)
+    Note over L: amounts differ from the prices — ask the model once to repair
+    L-->>R: AgentReply(status, message, lines, price_mismatch, asks_owner)
     alt conversation_id given
         R->>DB: save agent reply
     end
@@ -213,7 +214,9 @@ using the `conversation_id` now threaded through `run_agent` →
 `dispatch` — and creates an `Order` pointing at it. No `quote_id`
 argument, so it always targets the *latest* quote; confirming an older
 one after a newer quote exists isn't handled yet (known gap, see
-`CLAUDE.local.md`). `GET /api/v1/orders` and `GET /api/v1/orders/{id}`
+`CLAUDE.local.md`). If the quote before it was not ordered and has items that
+the latest one lacks, "ok" is not clear: no order is created, and the agent is
+told to give one total and ask again. `GET /api/v1/orders` and `GET /api/v1/orders/{id}`
 read them back, same business-scoped pattern as `conversations.py`.
 
 `PATCH /api/v1/orders/{id}` takes `{status, from_status}`. A confirmed order can
@@ -221,6 +224,26 @@ become `done` or `cancelled`, and both can go back to `confirmed`. One `UPDATE`
 changes the row only if it still has `from_status`, else `409`, so two writers
 cannot both win. Nothing is sent to the client. A cancelled order still counts
 for its quote: a new "ok" for the same quote creates no second order.
+
+### Prices in a reply
+
+`calc_price` results live for one run only, so a total with items from earlier
+messages needs them priced again. The prompt asks for it, and `prices_match`
+(`services/quotes.py`) checks it. It reads every amount written with a currency,
+or right after "total":
+
+- **Reply with price lines**: it must state the sum of the lines, and no amount
+  other than the sum, a line total or a unit price.
+- **Reply without lines**: it may only repeat the last quote sent, with its total.
+- **Same item priced twice in a run**: the last price wins. If the text still
+  gives the other one, the check fails.
+
+When the check fails, the model gets one more try in the same run. If the reply
+is still wrong, it is held with `price_mismatch`.
+
+`ask_owner` is a tool that does nothing by itself. The model calls it for a
+discount, a delivery or any rule that is not in the catalog. The call is the
+signal: the reply is held with `asks_owner`, at any confidence.
 
 ## Request flow — WhatsApp webhook
 
@@ -245,7 +268,7 @@ sequenceDiagram
     Note over BG: agent off, or paused here — stop, the message is only saved
     BG->>DB: load full conversation history
     BG->>L: run_agent(session, history, conversation_id)
-    L-->>BG: AgentReply (message, confidence)
+    L-->>BG: AgentReply (message, lines, confidence, price_mismatch, asks_owner)
     BG->>RL: is_rate_limited(conversation_id)
     RL->>Redis: INCR / EXPIRE
     alt Redis unreachable
@@ -258,10 +281,10 @@ sequenceDiagram
     BG->>DB: lock the conversation, read the pause again
     Note over BG: paused meanwhile — drop the reply and its order
     BG->>DB: save_quote if held or priced (auto_sent, or pending + hold_reason)
-    alt auto_sent (rate limit ok, mode is not ask_always, confidence ≥ threshold)
+    alt auto_sent (prices match, no question for the owner, rate limit ok, mode is not ask_always, confidence ≥ threshold)
         BG->>DB: save agent reply as Message
         BG->>W: send_message(...) (retried on network, 429, 5xx)
-    else pending (rate limited, ask_always, or low/missing confidence)
+    else pending (price_mismatch, asks_owner, rate limited, ask_always, or low/missing confidence)
         Note over BG: nothing sent — held in the review queue
     end
 ```
@@ -274,7 +297,8 @@ retried — see `docs/specs/2026-09-02-whatsapp-webhook-design.md` for the
 accepted gap and why. A failed send is retried up to 3 times inside
 `send_message`, then logged with the quote id.
 
-The rate limit, the agent mode and the confidence score are the guardrails.
+The price check, `ask_owner`, the rate limit, the agent mode and the confidence
+score are the guardrails.
 `balanced` uses `confidence_threshold` (70), `careful` uses 90, and `ask_always`
 holds everything.
 
@@ -290,7 +314,7 @@ sequenceDiagram
     D->>R: POST /api/v1/quotes/{id}/approve {message, line_totals?}
     alt not pending
         R-->>D: 409
-    else wrong number of totals, or priced and the message lacks the total
+    else wrong number of totals, or priced and the message has another total
         R-->>D: 422
     else
         R->>DB: save new line totals, final_message, status approved

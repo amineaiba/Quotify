@@ -16,3 +16,6 @@ class AgentReply(BaseModel):
     message: str
     lines: list[PriceBreakdown] = []
     confidence: int | None = None
+    # The amounts in `message` are not the ones in `lines` or in the last quote sent.
+    price_mismatch: bool = False
+    asks_owner: bool = False
