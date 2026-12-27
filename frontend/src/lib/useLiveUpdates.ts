@@ -18,6 +18,8 @@ export function useLiveUpdates() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const seen = useRef<Changes>(undefined);
+  // Held replies the owner has not been told about yet, newest first.
+  const untold = useRef<string[]>([]);
   // react-query stops both the interval and the retries while the tab is hidden.
   const { data } = useQuery({
     queryKey: ["changes"],
@@ -43,11 +45,17 @@ export function useLiveUpdates() {
     Promise.all([...stale].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))).then(() =>
       // One tick later the new data is drawn, so `onScreen` can see it.
       setTimeout(() => {
-        const unseen = fresh.filter((id) => !onScreen(id));
-        if (!unseen.length) return;
-        toast({
-          text: t.review.arrived(unseen.length),
-          action: { label: t.common.open, onClick: () => navigate(`/review?reply=${unseen[0]}`) },
+        if (!fresh.length) return;
+        untold.current.unshift(...fresh);
+        toast(() => {
+          const unseen = untold.current
+            .splice(0)
+            .filter((id) => seen.current?.held_ids.includes(id) && !onScreen(id));
+          if (!unseen.length) return null;
+          return {
+            text: t.review.arrived(unseen.length),
+            action: { label: t.common.open, onClick: () => navigate(`/review?reply=${unseen[0]}`) },
+          };
         });
       }, 100),
     );

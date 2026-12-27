@@ -67,6 +67,22 @@ export async function live() {
     await button.waitFor({ state: "detached" });
   });
 
+  await scenario("the message about a held reply waits for Undo", async () => {
+    await visit(review, "/catalog");
+    await review.getByRole("button", { name: "Supprimer" }).first().click();
+    await review.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
+    const undo = alert(review).getByRole("button", { name: "Annuler" });
+    await undo.waitFor();
+    const heard = review.waitForResponse((r) => r.url().endsWith("/quotes?status=pending") || r.url().endsWith("/summary"));
+    await whatsapp("213660000012", "Client Attente", "Salam");
+    await heard;
+    await review.waitForTimeout(300);
+    await undo.click();
+    await text(review, /est de retour/);
+    await review.mouse.move(0, 0);
+    await alert(review).getByRole("button", { name: "Ouvrir" }).waitFor();
+  });
+
   await scenario("no console errors while updating", async () => {
     assert.deepEqual([messages, home, review].flatMap((page) => page.problems), []);
   });
