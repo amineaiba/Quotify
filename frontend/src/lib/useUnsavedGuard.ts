@@ -6,12 +6,15 @@ import { useI18n } from "./i18n/I18nContext";
 /**
  * Asks before typed text is lost: links, browser back, reload and closing the tab.
  * Await the returned function before closing the form in any other way.
+ * `within`: pages under this path keep the text, so moving between them asks nothing.
  */
-export function useUnsavedGuard(unsaved: boolean) {
+export function useUnsavedGuard(unsaved: boolean, within?: string) {
   const { t } = useI18n();
   const confirm = useConfirm();
   const question = t.common.unsaved;
-  const blocker = useBlocker(unsaved);
+  const blocker = useBlocker(
+    ({ nextLocation }) => unsaved && !(within && nextLocation.pathname.startsWith(within)),
+  );
 
   useEffect(() => {
     if (blocker.state !== "blocked") return;

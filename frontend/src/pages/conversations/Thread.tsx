@@ -5,10 +5,13 @@ import { Slip } from "../../components/Slip";
 import { ApiError } from "../../lib/api";
 import { conversationsApi } from "../../lib/conversations";
 import { useI18n } from "../../lib/i18n/I18nContext";
+import { AgentLine } from "./AgentLine";
+import { Composer } from "./Composer";
 import { HeldNotice } from "./HeldNotice";
 import { ThreadMessages } from "./ThreadMessages";
+import type { Drafts } from "./useDrafts";
 
-export function Thread({ id }: { id: string }) {
+export function Thread({ id, drafts }: { id: string; drafts: Drafts }) {
   const { t } = useI18n();
   const { data, error, refetch } = useQuery({
     queryKey: ["conversation", id],
@@ -45,12 +48,19 @@ export function Thread({ id }: { id: string }) {
           </div>
         )}
         {data.status === "held" && <HeldNotice conversationId={id} />}
+        <div
+          data-bar="chat"
+          className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] -mx-4 mt-auto flex flex-col gap-2 border-t border-line bg-bg px-4 pt-1 pb-3 lg:bottom-0 lg:mx-0 lg:px-0"
+        >
+          <AgentLine id={id} paused={data.agent_paused} />
+          <Composer chat={data} drafts={drafts} />
+        </div>
       </>
     );
   }
 
   return (
-    <article className="flex max-w-2xl flex-col gap-4">
+    <article className="-mb-8 flex min-h-[calc(100dvh-8rem-env(safe-area-inset-bottom))] max-w-2xl flex-col gap-4 lg:min-h-[calc(100dvh-5rem)]">
       <BackLink to="/inbox" />
       {body}
     </article>

@@ -3,7 +3,8 @@ import { Filters } from "../../components/Filters";
 import { Empty, LoadError, Loading } from "../../components/PageState";
 import { Row, RowList } from "../../components/Row";
 import { Search } from "../../components/Search";
-import { ConversationStatusTag } from "../../components/Tag";
+import { ConversationStatusTag, Tag } from "../../components/Tag";
+import { useAgentOn } from "../../lib/business";
 import type { ConversationFilter, ConversationSummary } from "../../lib/conversations";
 import { useI18n } from "../../lib/i18n/I18nContext";
 
@@ -20,6 +21,7 @@ type ListProps = {
 
 export function ConversationsList({ conversations, error, onRetry, ...props }: ListProps) {
   const { t, price, dateTime } = useI18n();
+  const agentOn = useAgentOn();
 
   return (
     <>
@@ -54,7 +56,12 @@ export function ConversationsList({ conversations, error, onRetry, ...props }: L
                     : undefined
                 }
                 text={conversation.last_message?.content ?? t.inbox.noMessages}
-                tag={<ConversationStatusTag status={conversation.status} />}
+                tag={
+                  <span className="flex flex-wrap gap-1.5">
+                    <ConversationStatusTag status={conversation.status} />
+                    {agentOn && conversation.agent_paused && <Tag paper="pink">{t.inbox.paused}</Tag>}
+                  </span>
+                }
                 amount={conversation.total === null ? null : price(conversation.total)}
               />
             ))}
