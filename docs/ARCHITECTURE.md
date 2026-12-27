@@ -245,6 +245,10 @@ is still wrong, it is held with `price_mismatch`.
 discount, a delivery or any rule that is not in the catalog. The call is the
 signal: the reply is held with `asks_owner`, at any confidence.
 
+Gemini can split one answer over several parts, so the text of all parts is
+joined, without its thoughts. An answer with no text, or with a missing or broken
+confidence line (a cut answer), has no confidence, so it is held.
+
 ## Request flow — WhatsApp webhook
 
 ```mermaid

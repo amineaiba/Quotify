@@ -24,19 +24,26 @@ logger = logging.getLogger(__name__)
 
 MAX_TURNS = 8
 
-_CONFIDENCE_RE = re.compile(r"\n?CONFIDENCE:\s*(\d{1,3})\s*$")
+_CONFIDENCE_RE = re.compile(
+    r"\s*[*_]*CONFIDENCE\W*(\d{1,3})(?:\s*/\s*100)?\W*$", re.IGNORECASE
+)
+# What is left of that line when it is malformed, or cut anywhere ("CONF" at the end).
+_BROKEN_CONFIDENCE_RE = re.compile(
+    r"\s*[*_]*(?:CONFIDENCE.*|(?i:confidence)[\s*_]*[:=].*)"
+    r"|(?:(?:^|\n)[\s*_]*(?:C|CO|CON)|\s[*_]*CONF[IDENC]*)\s*$"
+)
 
 
 def _extract_confidence(text: str) -> tuple[str, int | None]:
-    """Pulls the trailing "CONFIDENCE: <0-100>" line the system prompt asks
-    for off the agent's reply. Missing or out-of-range → (text, None) —
-    callers treat that as "not confident", never as "somehow certain"."""
+    """Splits the reply from the "CONFIDENCE: <0-100>" line the system prompt asks for.
+
+    None, which holds the reply, when the line is missing or malformed, or no text is left.
+    """
     match = _CONFIDENCE_RE.search(text)
-    if not match:
-        return text, None
-    value = int(match.group(1))
-    clean = _CONFIDENCE_RE.sub("", text).rstrip()
-    if not (0 <= value <= 100):
+    value = int(match.group(1)) if match else None
+    clean, broken = _BROKEN_CONFIDENCE_RE.subn("", text[: match.start()] if match else text)
+    clean = clean.strip()
+    if not clean or broken or value is None or value > 100:
         return clean, None
     return clean, value
 
@@ -47,7 +54,12 @@ class AgentState(TypedDict):
 
 
 def _function_calls(content: types.Content) -> list[types.FunctionCall]:
-    return [part.function_call for part in content.parts if part.function_call]
+    return [part.function_call for part in content.parts or [] if part.function_call]
+
+
+def _text(content: types.Content) -> str:
+    """Gemini can split one answer over several parts."""
+    return "".join(p.text for p in content.parts or [] if p.text and not p.thought)
 
 
 def user_message(text: str) -> types.Content:
@@ -73,7 +85,9 @@ async def call_model(state: AgentState, config: RunnableConfig) -> dict:
             tools=[TOOLS],
         ),
     )
-    return {"history": [response.candidates[0].content]}
+    # A blocked or stopped answer can come without a candidate or without content.
+    content = response.candidates[0].content if response.candidates else None
+    return {"history": [content or types.Content(role="model", parts=[])]}
 
 
 async def run_tools(state: AgentState, config: RunnableConfig) -> dict:
@@ -138,7 +152,7 @@ def _describe(lines: list[PriceBreakdown]) -> str:
 def _to_reply(state: AgentState) -> AgentReply:
     # An item priced again replaces its first price: a corrected quantity must not count twice.
     lines = list({line.item_id: line for line in state["lines"]}.values())
-    message, confidence = _extract_confidence(state["history"][-1].parts[0].text)
+    message, confidence = _extract_confidence(_text(state["history"][-1]))
     return AgentReply(
         status="quote_ready" if lines else "needs_info",
         message=message,
@@ -180,14 +194,16 @@ async def run_agent(
 
     last_quote = await sent_quotes(session, conversation_id) if conversation_id else []
     last_sent = [PriceBreakdown(**line) for quote in last_quote for line in quote.lines]
-    if prices_match(reply.message, reply.lines, last_sent):
+    # No text: nothing to repair. It has no confidence, so it is held.
+    if not reply.message or prices_match(reply.message, reply.lines, last_sent):
         return reply
 
     logger.info("reply does not match its prices, asking the model to repair it")
     repair = REPAIR_PROMPT.format(priced=_describe(reply.lines), last_sent=_describe(last_sent))
     state["history"].append(user_message(repair))
     try:
-        reply = _to_reply(await COMPILED_GRAPH.ainvoke(state, config=config))
+        repaired = _to_reply(await COMPILED_GRAPH.ainvoke(state, config=config))
+        reply = repaired if repaired.message else reply
     except GraphRecursionError:
         logger.warning("the repair did not finish, the first reply is held")
     reply.price_mismatch = not prices_match(reply.message, reply.lines, last_sent)

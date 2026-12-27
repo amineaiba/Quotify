@@ -7,6 +7,7 @@ import uuid
 from types import SimpleNamespace
 
 import pytest
+from google.genai import types
 from sqlalchemy import select
 
 from app.core.config import get_settings
@@ -230,6 +231,53 @@ async def test_question_for_the_owner_is_held(chat, pricing):
     (quote,) = await chat.quotes()
     assert chat.sent == []
     assert (quote.status, quote.hold_reason) == (QuoteStatus.pending, HoldReason.asks_owner)
+
+
+def parts(*texts):
+    return types.Content(role="model", parts=[types.Part(text=text) for text in texts])
+
+
+async def test_reply_split_over_parts_is_sent_whole(chat):
+    answer = parts("500 flyers A5 :", " 9 500", " DA.\n\nCONF", "IDENCE: 95")
+    answer.parts.insert(0, types.Part(text="The client wants flyers.", thought=True))
+    await chat.write("500 flyers", price(FLYER_ID, 500), answer)
+
+    assert chat.sent == [FLYERS]
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        None,
+        types.Content(role="model"),
+        parts(),
+        parts("CONFIDENCE: 95"),
+        types.Content(role="model", parts=[types.Part(text="Hmm", thought=True)]),
+    ],
+    ids=["no_content", "no_parts", "empty_parts", "only_confidence", "only_thought"],
+)
+@pytest.mark.parametrize("pricing", [[], [price(FLYER_ID, 500)]], ids=["alone", "with_a_price"])
+async def test_answer_without_text_is_held(chat, answer, pricing):
+    await chat.write("500 flyers", *pricing, answer)
+
+    (quote,) = await chat.quotes()
+    assert chat.sent == []
+    assert (quote.draft_message, quote.hold_reason) == ("", HoldReason.low_confidence)
+
+
+async def test_cut_reply_is_held_without_its_broken_line(chat):
+    await chat.write("500 flyers", price(FLYER_ID, 500), parts(f"{FLYERS}\n\nCONF"))
+
+    (quote,) = await chat.quotes()
+    assert chat.sent == []
+    assert (quote.draft_message, quote.hold_reason) == (FLYERS, HoldReason.low_confidence)
+
+
+async def test_repair_without_text_keeps_the_first_draft(chat):
+    await chat.write("200", price(CARD_ID, 200), say(BOTH), None)
+
+    (quote,) = await chat.quotes()
+    assert (quote.draft_message, quote.hold_reason) == (BOTH, HoldReason.price_mismatch)
 
 
 def _line(quantity, unit_price):

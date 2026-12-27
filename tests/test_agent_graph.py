@@ -182,6 +182,39 @@ def test_extract_confidence_returns_none_when_out_of_range():
     assert confidence is None
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        "CONF",
+        "C",
+        "**CONFIDENCE",
+        "CONFIDENCE:",
+        "CONFIDENCE: high",
+        "Confidence : très sûr",
+        "CONFIDENCE: 95.5",
+        "CONFIDENCE: 1000",
+        "CONFIDENCE: 90\nCONFIDENCE: 95",
+    ],
+)
+def test_broken_confidence_line_is_removed_and_not_trusted(line):
+    assert _extract_confidence(f"**Total : 9500 DA.**\n\n{line}") == (
+        "**Total : 9500 DA.**",
+        None,
+    )
+
+
+@pytest.mark.parametrize(
+    "line", ["**CONFIDENCE: 95**", "Confidence : 95%", "CONFIDENCE: 95/100", "CONFIDENCE:\n95\n"]
+)
+def test_confidence_line_in_another_style_is_read(line):
+    assert _extract_confidence(f"9500 DA.\n{line}") == ("9500 DA.", 95)
+
+
+def test_normal_words_are_not_a_confidence_line():
+    text = "Merci pour votre confidence. Option C"
+    assert _extract_confidence(f"{text}\nCONFIDENCE: 95") == (text, 95)
+
+
 async def test_run_agent_sets_confidence_from_final_reply(session, monkeypatch):
     responses = [graph_text_content("9500 DA.\nCONFIDENCE: 88")]
     monkeypatch.setattr("app.agent.graph.get_client", lambda: GraphFakeClient(responses))

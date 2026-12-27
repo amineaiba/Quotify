@@ -38,6 +38,8 @@ async def messages(
         )
     except AgentTurnLimitExceeded as err:
         raise HTTPException(status_code=503, detail="agent did not finish") from err
+    if not reply.message:
+        raise HTTPException(status_code=503, detail="agent did not finish")
 
     if conversation is not None:
         await save_message(session, conversation.id, Sender.agent, reply.message)
