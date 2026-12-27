@@ -1,13 +1,14 @@
-// The moving demo of the README: one request, from the client's message to the order.
+// The moving demo of the README: the agent quotes alone, then leaves a discount to the owner.
+import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { apiClient, APP, login, newPage, open, until, whatsapp } from "./helpers.mjs";
+import { API, apiClient, APP, login, newPage, open, until, whatsapp } from "./helpers.mjs";
 
-const NUMBER = "213660000020";
-const NAME = "Rania Belkacem";
+const RANIA = { name: "Rania Belkacem", number: "213660000020" };
+const SAMIR = { name: "Samir Ould", number: "213660000021" };
 const FADE = 0.4;
 const SCALE = 1.5;
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -20,65 +21,90 @@ export async function demo(file) {
     await api(`/api/v1/quotes/${id}/reject`, { method: "POST" });
   }
 
+  const messagesOf = async ({ name }) => {
+    const chat = (await api("/api/v1/conversations")).data.find((c) => c.client.name === name);
+    return chat ? (await api(`/api/v1/conversations/${chat.id}`)).data.messages : [];
+  };
+  const chatReaches = (client, count) =>
+    until(`${count} messages`, async () => {
+      const messages = await messagesOf(client);
+      return messages.length >= count && messages;
+    });
+  const agentSteps = async () => (await fetch(`${API}/_e2e/steps`)).json();
+
+  // Samir has his price before the recording starts.
+  await whatsapp(SAMIR.number, SAMIR.name, "slm, chhal 12 m² ta3 banderole ?");
+  const samirChat = await chatReaches(SAMIR, 2);
+
   const page = await newPage({ width: 800, height: 700 }, { scale: SCALE });
   await login(page);
   await page.goto(`${APP}/e2e/demo.html`);
   const owner = page.frameLocator("iframe");
-  await owner.getByText("Tout est validé").waitFor();
+  await owner.getByText("Yacine Benali").first().waitFor();
   await page.evaluate(() => document.fonts.ready);
 
-  const put = (id, text) => page.evaluate(([i, t]) => (document.getElementById(i).textContent = t), [id, text]);
-  const caption = (text) => put("caption", text);
-
+  /** Calls one function of the stage page. */
+  const stage = (name, ...args) => page.evaluate(([n, a]) => void window.stage[n](...a), [name, args]);
   const dot = (names) => page.evaluate((value) => (document.getElementById("tap").className = value), names);
-
-  /** A dot moves to the target, presses it, and goes away. */
-  async function tap(target) {
-    const box = await target.boundingBox();
-    await page.evaluate(([x, y]) => {
-      const { style } = document.getElementById("tap");
-      style.left = `${x}px`;
-      style.top = `${y}px`;
-    }, [box.x + box.width / 2, box.y + box.height / 2]);
-    await dot("on");
-    await pause(550);
-    await dot("on down");
-    await pause(180);
-    await target.click();
-    await dot("");
-  }
-
-  let shown = 0;
-  /** Copies what the API stored to the client's phone, until it holds `count` messages. */
-  const chatReaches = (count) =>
-    until(`${count} messages`, async () => {
-      const chat = (await api("/api/v1/conversations")).data.find((c) => c.client.name === NAME);
-      if (!chat) return false;
-      const { messages } = (await api(`/api/v1/conversations/${chat.id}`)).data;
-      await page.evaluate((fresh) => {
-        for (const { sender, content } of fresh) {
-          const bubble = document.createElement("p");
-          bubble.className = sender;
-          bubble.textContent = content;
-          document.getElementById("chat").append(bubble);
-        }
-      }, messages.slice(shown));
-      shown = messages.length;
-      return shown >= count;
-    });
-
-  async function clientSends(text) {
-    await tap(page.locator("#send"));
-    await put("draft", "");
-    await whatsapp(NUMBER, NAME, text);
-  }
-
   /** The dashboard asks for news every 4 s, and at once when the owner comes back to it. */
   const news = () => owner.locator("body").evaluate(() => dispatchEvent(new Event("visibilitychange")));
 
-  const request = "Salam, 500 flyers A5 pour demain svp ?";
-  await put("draft", request);
-  await caption("A client asks for a price on WhatsApp");
+  async function pressSend() {
+    const box = await page.locator("#send").boundingBox();
+    await page.evaluate(([x, y]) => Object.assign(document.getElementById("tap").style, { left: `${x}px`, top: `${y}px` }), [
+      box.x + box.width / 2,
+      box.y + box.height / 2,
+    ]);
+    await dot("on");
+    await pause(450);
+    await dot("on down");
+    await pause(170);
+    await dot("");
+  }
+
+  /** The client sends `text`. Gives the steps the agent took and its answer, which is not shown yet. */
+  async function clientSends(client, text, answered = true) {
+    const [stepsBefore, chatBefore] = [(await agentSteps()).length, (await messagesOf(client)).length];
+    await pressSend();
+    await whatsapp(client.number, client.name, text);
+    const chat = await chatReaches(client, chatBefore + (answered ? 2 : 1));
+    await stage("put", "draft", "");
+    await stage("bubble", chat[chatBefore]);
+    return { steps: (await agentSteps()).slice(stepsBefore), answer: chat[chatBefore + 1] };
+  }
+
+  const names = new Map();
+  const prices = new Map();
+
+  /** Draws each recorded step that tells something new. */
+  async function work(text, steps, beat) {
+    await stage("hear", text);
+    await stage("now", "Reads the message");
+    await pause(beat);
+    for (const { name, args, result } of steps) {
+      if (name === "search_catalog" && !names.has(result.items[0].id)) {
+        const item = result.items[0];
+        names.set(item.id, item.name);
+        await stage("line", item.name);
+        await stage("mark", args.message, item.name);
+        await stage("now", `Finds “${args.message}”`);
+        await pause(beat);
+      }
+      if (name === "calc_price" && prices.get(args.item_id) !== result.total) {
+        prices.set(args.item_id, result.total);
+        await stage("mark", String(result.quantity), result.name);
+        await stage("price", result.name, result);
+        await stage("now", `Calculates ${result.quantity} × ${result.unit_price} DA`);
+        await pause(beat);
+      }
+    }
+  }
+
+  const request = "salam khouya, chhal 500 flyers A5 w cartes de visite ?";
+  await stage("put", "caption", "A client writes in Darja. An AI agent answers.");
+  await stage("put", "draft", request);
+  await stage("now", "Waits for a message");
+  await pause(400);
 
   // Chrome sends a frame only when something changes, with its time.
   const frames = [];
@@ -89,41 +115,65 @@ export async function demo(file) {
   });
   await cdp.send("Page.startScreencast", { format: "png" });
 
-  await pause(1000);
-  await clientSends(request);
-  await chatReaches(1);
-  await until("held reply", async () => (await api("/api/v1/quotes?status=pending")).data.length);
-  await pause(500);
-  await news();
-
-  const price = owner.getByRole("textbox", { name: /^Prix pour/ });
-  await price.waitFor();
-  await caption("The agent is not sure, so the reply waits");
   await pause(1300);
-  await price.evaluate((el) => el.closest(".slip").scrollIntoView({ behavior: "smooth", block: "start" }));
+  const first = await clientSends(RANIA, request);
+  await pause(300);
+  await stage("put", "caption", "The AI agent prices it and asks what is missing");
+  await work(request, first.steps, 1050);
+  const [missing] = [...names].filter(([id]) => !prices.has(id)).map(([, name]) => name);
+  await stage("missing", missing);
+  await stage("now", "No quantity: asks the client");
   await pause(1000);
+  await stage("bubble", first.answer);
+  await pause(2000);
 
-  await caption("The owner changes the price and sends it");
-  await tap(price);
-  await pause(250);
-  await price.pressSequentially("9000", { delay: 130 });
+  await stage("put", "draft", "200");
+  const second = await clientSends(RANIA, "200");
+  await stage("put", "caption", "The client answers, the agent finishes the quote");
+  await work("200", second.steps, 750);
+  const total = [...prices.values()].reduce((sum, price) => sum + price, 0);
+  await stage("total", total);
+  await stage("now", "Adds the total");
   await pause(900);
-  await tap(owner.getByRole("button", { name: "Envoyer le devis" }));
-  await chatReaches(2);
-  await pause(1500);
+  assert.equal(second.steps.at(-1).name, "check");
+  assert.ok(second.steps.at(-1).result);
+  await stage("now", "Checks the message: same total");
+  await pause(1100);
+  await stage("put", "caption", "The quote is sent. The owner did nothing.");
+  await stage("now", "Sent to the client");
+  await stage("tear");
+  await pause(350);
+  await stage("bubble", second.answer);
+  await pause(1900);
 
-  await tap(owner.locator('nav a[href="/quotes"]'));
-  await pause(100);
-  await tap(owner.locator('nav a[href="/orders"]').filter({ visible: true }));
-  await put("draft", "ok");
-  await caption("The client says ok: it becomes an order");
-  await pause(500);
-  await clientSends("ok");
-  await chatReaches(4);
-  await pause(600);
+  await stage("put", "caption", "The client says ok: the order is there");
+  await stage("put", "draft", "ok c bon, on y va");
+  await stage("show", "dashboard", "Owner's dashboard");
+  await pause(400);
+  const third = await clientSends(RANIA, "ok c bon, on y va");
+  await pause(400);
+  await stage("bubble", third.answer);
   await news();
-  await owner.locator("main li").filter({ hasText: NAME }).waitFor();
-  await pause(2600);
+  const order = owner.locator("main li").filter({ hasText: RANIA.name });
+  await order.waitFor();
+  assert.match(await order.innerText(), /11\s100/);
+  await pause(2300);
+
+  await page.evaluate(() => document.getElementById("chat").classList.add("away"));
+  await pause(300);
+  await stage("put", "chat", "");
+  for (const message of samirChat) await stage("bubble", message);
+  await stage("put", "draft", "tdirli remise 20% ?");
+  await stage("put", "caption", "A discount? The agent asks the owner first");
+  await page.evaluate(() => document.getElementById("chat").classList.remove("away"));
+  await owner.locator('nav a[href="/review"]').evaluate((link) => link.click());
+  await pause(900);
+  await clientSends(SAMIR, "tdirli remise 20% ?", false);
+  await until("held reply", async () => (await api("/api/v1/quotes?status=pending")).data.length);
+  await pause(300);
+  await news();
+  await owner.getByRole("textbox", { name: "Votre réponse sur WhatsApp" }).waitFor();
+  await pause(3000);
   await cdp.send("Page.stopScreencast");
   const end = Date.now() / 1000;
 

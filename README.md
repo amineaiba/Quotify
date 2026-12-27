@@ -11,11 +11,12 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-pgvector-2340c7)
 ![React](https://img.shields.io/badge/React-TypeScript-2340c7)
 
-<img src="docs/demo.webp" width="830" alt="Demo. A client asks for 500 flyers on WhatsApp. The agent's reply of 9,500 DA waits in the owner's dashboard. The owner changes it to 9,000 DA and sends it. The client answers ok, and a new order of 9,000 DA appears in the dashboard.">
+<img src="docs/demo.webp" width="830" alt="Demo. A client asks in Darja for 500 flyers and some business cards. The AI agent marks both products in the message, finds them in the price list, calculates 9,500 DA for the flyers, and asks how many cards. The client answers 200. The agent adds 1,600 DA, checks the total of 11,100 DA and sends the quote, while the owner has nothing to do. The client says ok and the order appears in the owner's dashboard. Then another client asks for a discount, and that reply waits for the owner.">
 
 </div>
 
-The demo is the real dashboard and API. The client, the WhatsApp side and the AI answers are fake.
+The dashboard, the agent's tools and the calculations are real. The client is fake, and the AI's answers were recorded from real runs.
+The speed is set for reading: a real answer took 2 to 7 seconds.
 
 ## The problem
 
@@ -24,10 +25,11 @@ Quotify answers from the business's own price list, in the chat the client alrea
 
 ## What it does
 
-- **Understands the request.** It reads French and Darja (Algerian Arabic), and asks when something is missing.
-- **Prices from the catalog.** It finds the item by meaning. Code, not the AI, multiplies the quantity by the price.
-- **Knows when to stop.** If the agent is not sure, the total is wrong, or the client asks for a discount, the reply waits. The owner can change the price, send it or refuse it.
-- **Turns "ok" into an order,** at the total the owner sent.
+- **Understands the request.** It reads French and Darja (Algerian Arabic), handles several products in one message, and asks for what is missing.
+- **Prices from the catalog.** It finds each product by meaning. Code, not the AI, does the calculation.
+- **Checks before it sends.** Code compares the prices in the message with the calculation. If they differ, the AI corrects it once. If it is still wrong, the reply waits.
+- **Asks the owner.** Discounts, delivery and anything it is not sure about wait for a person. The owner can change the text or the price, send it or refuse it.
+- **Turns "ok" into an order,** at the total in the quote the client received.
 - **Lets the owner step in.** They can write to a client from the dashboard, and the agent goes quiet in that chat.
 - **Keeps prices easy to update.** Export the catalog as CSV, edit it, and see what changes before you import it.
 
@@ -108,7 +110,7 @@ No key? [Try it with fake data](docs/SETUP.md#try-it-with-fake-data). To answer 
 
 | Check | Command | Result on 27 December 2026 |
 |---|---|---|
-| API | `uv run pytest` | 328 tests pass |
+| API | `uv run pytest` | 334 tests pass |
 | Dashboard | `npm test` | 13 tests pass |
 | Browser, on the real API and database | `npm run e2e` | 41 scenarios pass |
 
