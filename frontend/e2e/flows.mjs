@@ -59,6 +59,7 @@ export async function flows() {
   await scenario("ask always holds the next reply, shown on Home and Review", async () => {
     await visit(desk, "/settings");
     await chooseMode(/Toujours/);
+    await desk.getByRole("status").filter({ hasText: /^Enregistré$/ }).waitFor();
     await whatsapp("213660000002", "Client Deux", "Salam, 200 cartes de visite svp");
     held = await until("held reply", () => quoteOf("Client Deux", "pending"));
     assert.equal((await sentTo("213660000002")).length, 0);
@@ -143,7 +144,9 @@ export async function flows() {
     }
   });
 
-  await scenario("add, edit and delete a catalog item", async () => {
+  const message = (text) => phone.getByRole("status").filter({ hasText: text }).waitFor();
+
+  await scenario("add and edit a catalog item, delete it and undo", async () => {
     await visit(phone, "/catalog");
     await phone.getByRole("button", { name: "Ajouter un article" }).click();
     const dialog = phone.getByRole("dialog");
@@ -151,15 +154,40 @@ export async function flows() {
     await dialog.getByLabel("Unité").fill("pièce");
     await dialog.getByLabel("Prix (DA)").fill("400");
     await dialog.getByRole("button", { name: "Enregistrer" }).click();
+    await message("« Affiche A2 » ajouté");
     const item = phone.getByRole("listitem").filter({ hasText: "Affiche A2" });
     await item.getByText(amount(400)).waitFor();
     await item.getByRole("button", { name: "Modifier" }).click();
     await dialog.getByLabel("Prix (DA)").fill("450");
     await dialog.getByRole("button", { name: "Enregistrer" }).click();
     await item.getByText(amount(450)).waitFor();
-    phone.once("dialog", (confirm) => confirm.accept());
+    await message("« Affiche A2 » enregistré");
+    const focused = () => phone.evaluate(() => document.activeElement.textContent);
+    assert.equal(await focused(), "Modifier");
+
+    const ask = phone.getByRole("alertdialog", { name: "Supprimer « Affiche A2 » ?" });
     await item.getByRole("button", { name: "Supprimer" }).click();
-    await item.waitFor({ state: "detached" });
+    await ask.waitFor();
+    assert.equal(await focused(), "Annuler");
+    await phone.keyboard.press("Escape");
+    await ask.waitFor({ state: "hidden" });
+    assert.equal(await focused(), "Supprimer");
+
+    const remove = async () => {
+      await item.getByRole("button", { name: "Supprimer" }).click();
+      await ask.getByRole("button", { name: "Supprimer" }).click();
+      await item.waitFor({ state: "detached" });
+      await message("« Affiche A2 » supprimé");
+    };
+    await remove();
+    assert.equal(await focused(), "Modifier");
+    const toast = await phone.locator(".toast").boundingBox();
+    const bar = await phone.locator('[data-bar="nav"]').boundingBox();
+    assert.ok(toast.y + toast.height <= bar.y, "the message covers the bottom bar");
+    await phone.getByRole("button", { name: "Annuler" }).click();
+    await message("« Affiche A2 » est de retour dans vos tarifs");
+    await item.getByText(amount(450)).waitFor();
+    await remove();
   });
 
   await scenario("the collapsed sidebar survives a reload, count beside the icon", async () => {

@@ -4,6 +4,10 @@ import type { QuoteStatus } from "./quotes";
 export const inputClass =
   "min-h-11 w-full rounded-lg border border-line-strong bg-surface px-3.5 py-2.5 text-base text-ink outline-none focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--accent)_22%,transparent)]";
 
+/** A dialog: a sheet from the bottom on phones, centered on larger screens. */
+export const sheetClass =
+  "mx-auto mt-auto mb-0 max-h-[92dvh] w-full max-w-lg rounded-t-2xl bg-surface text-ink shadow-soft backdrop:bg-black/50 sm:mb-auto sm:rounded-2xl";
+
 /** Paper colors carry the status: yellow waits, blue is sent, pink is rejected. */
 export type Paper = "yellow" | "blue" | "pink" | "plain";
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useI18n } from "../../lib/i18n/I18nContext";
+import { useRowMotion } from "../../lib/motion";
 import type { QuoteListItem } from "../../lib/quotes";
 
 type ReplyQueueProps = {
@@ -11,6 +12,7 @@ type ReplyQueueProps = {
 /** Held replies: a row to swipe on phones, a list beside the reply on large screens. */
 export function ReplyQueue({ replies, selectedId, onSelect }: ReplyQueueProps) {
   const { t, price } = useI18n();
+  const list = useRowMotion();
   const selectedRef = useRef<HTMLLIElement>(null);
 
   useEffect(() => {
@@ -19,6 +21,7 @@ export function ReplyQueue({ replies, selectedId, onSelect }: ReplyQueueProps) {
 
   return (
     <ul
+      ref={list}
       aria-label={t.review.queue}
       className={`-mx-4 gap-2 overflow-x-auto px-4 pt-1 pb-4 lg:mx-0 lg:flex lg:w-60 lg:shrink-0 lg:flex-col lg:self-start lg:overflow-visible lg:p-0 ${
         replies.length > 1 ? "flex" : "hidden"

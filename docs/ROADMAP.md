@@ -73,6 +73,7 @@ Redesign:
 - [x] Add a home page: today's quotes and what needs the owner
 - [x] Settings page: general and agent settings
 - [x] Sidebar that collapses on large screens
+- [x] Clear feedback for every action: messages, undo, unsaved text
 
 Keep the catalog form simple here. Phase 2 changes it.
 

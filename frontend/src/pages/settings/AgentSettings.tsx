@@ -20,9 +20,9 @@ export function AgentSettings({ me }: { me: Me }) {
         type="button"
         role="switch"
         aria-checked={shown.agent_enabled}
-        disabled={save.isPending}
-        onClick={() => save.mutate({ agent_enabled: !me.agent_enabled })}
-        className="flex min-h-11 items-center justify-between gap-4 text-start"
+        aria-disabled={save.isPending}
+        onClick={() => !save.isPending && save.mutate({ agent_enabled: !me.agent_enabled })}
+        className="-mx-3 flex min-h-11 items-center justify-between gap-4 rounded-lg px-3 py-1 text-start hover:bg-surface-2/60"
       >
         <span>
           <span className="block font-medium">{t.settings.agentSwitch}</span>
@@ -32,18 +32,18 @@ export function AgentSettings({ me }: { me: Me }) {
         </span>
         <Knob on={shown.agent_enabled} />
       </button>
-      <fieldset disabled={save.isPending} className="flex flex-col gap-2 border-t border-line pt-4">
+      <fieldset className="flex flex-col gap-2 border-t border-line pt-4">
         <legend className="float-start mb-2 w-full font-medium">{t.settings.modeTitle}</legend>
         {AGENT_MODES.map((mode) => (
           <label
             key={mode}
-            className="flex cursor-pointer gap-3 rounded-lg border-2 border-line p-3 has-checked:border-accent has-checked:bg-accent/8"
+            className="flex cursor-pointer gap-3 rounded-lg border-2 border-line p-3 hover:border-line-strong has-checked:border-accent has-checked:bg-accent/8"
           >
             <input
               type="radio"
               name="agent_mode"
               checked={shown.agent_mode === mode}
-              onChange={() => save.mutate({ agent_mode: mode })}
+              onChange={() => !save.isPending && save.mutate({ agent_mode: mode })}
               className="mt-1 size-4 shrink-0 accent-accent"
             />
             <span>

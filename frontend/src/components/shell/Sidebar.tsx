@@ -18,6 +18,7 @@ export function Sidebar() {
 
   return (
     <div
+      data-bar="nav"
       className={`sticky bottom-0 z-10 order-last border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:top-0 lg:order-first lg:flex lg:h-dvh lg:shrink-0 lg:flex-col lg:border-e lg:border-t-0 lg:bg-surface-3 lg:p-3 lg:transition-[width] lg:duration-200 motion-reduce:transition-none ${collapsed ? "lg:w-[4.5rem]" : "lg:w-56"}`}
     >
       <div
