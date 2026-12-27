@@ -1,3 +1,5 @@
+import os
+import re
 import uuid
 from types import SimpleNamespace
 
@@ -27,7 +29,11 @@ from app.models.refresh_token import RefreshToken  # noqa: F401 — registers ta
 # Kept as URL objects, not str(url) — that masks the password with "***".
 _app_url = make_url(get_settings().database_url)
 ADMIN_DATABASE_URL = _app_url.set(database="postgres")
-TEST_DATABASE_URL = _app_url.set(database="quotify_test")
+TEST_DB_NAME = os.environ.get("QUOTIFY_TEST_DB", "quotify_test")
+# Tables are dropped after each test: never point this at a real database.
+if not re.fullmatch(r"quotify_test(_[a-z0-9]+)?", TEST_DB_NAME):
+    raise RuntimeError(f"QUOTIFY_TEST_DB must be quotify_test[_suffix], got {TEST_DB_NAME!r}")
+TEST_DATABASE_URL = _app_url.set(database=TEST_DB_NAME)
 
 
 @pytest_asyncio.fixture(scope="session", autouse=True)
@@ -35,10 +41,10 @@ async def _ensure_test_database() -> None:
     admin_engine = create_async_engine(ADMIN_DATABASE_URL, isolation_level="AUTOCOMMIT")
     async with admin_engine.connect() as conn:
         exists = await conn.exec_driver_sql(
-            "SELECT 1 FROM pg_database WHERE datname = 'quotify_test'"
+            f"SELECT 1 FROM pg_database WHERE datname = '{TEST_DB_NAME}'"
         )
         if not exists.first():
-            await conn.exec_driver_sql("CREATE DATABASE quotify_test")
+            await conn.exec_driver_sql(f"CREATE DATABASE {TEST_DB_NAME}")
     await admin_engine.dispose()
 
 
@@ -46,7 +52,7 @@ async def _ensure_test_database() -> None:
 async def _test_db_engine():
     engine = create_async_engine(TEST_DATABASE_URL)
     async with engine.begin() as conn:
-        # Extensions are per-database — quotify_test needs its own.
+        # Extensions are per-database — the test one needs its own.
         await conn.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS vector")
         await conn.run_sync(Base.metadata.create_all)
 

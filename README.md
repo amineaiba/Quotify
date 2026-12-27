@@ -100,6 +100,7 @@ npm run build && npm run lint && npm test
 
 Browser check, on the real dashboard, API and Postgres. Gemini and WhatsApp are
 faked, so it needs no keys. It drops and creates its own database, `quotify_e2e`.
+To run two copies at once, set `QUOTIFY_TEST_DB`, `QUOTIFY_E2E_DB`, `QUOTIFY_E2E_REDIS_DB`, `QUOTIFY_E2E_API_PORT` and `QUOTIFY_E2E_WEB_PORT`.
 
 ```
 docker compose up -d db redis

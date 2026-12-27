@@ -3,8 +3,9 @@ import { createHmac } from "node:crypto";
 
 import { chromium } from "playwright";
 
-export const APP = "http://localhost:5174";
-export const API = "http://localhost:8010";
+export const WEB_PORT = process.env.QUOTIFY_E2E_WEB_PORT ?? "5174";
+export const APP = `http://localhost:${WEB_PORT}`;
+export const API = `http://localhost:${process.env.QUOTIFY_E2E_API_PORT ?? "8010"}`;
 export const PHONE = { width: 390, height: 844 };
 export const LARGE = { width: 1280, height: 800 };
 export const passed = [];
