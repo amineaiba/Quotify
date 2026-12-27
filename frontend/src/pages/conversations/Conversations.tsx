@@ -4,6 +4,7 @@ import { useParams } from "react-router-dom";
 import { Split } from "../../components/Split";
 import { conversationsApi, type ConversationFilter } from "../../lib/conversations";
 import { matches } from "../../lib/search";
+import { useFirstShown } from "../../lib/useFirstShown";
 import { ConversationsList } from "./ConversationsList";
 import { Thread } from "./Thread";
 
@@ -17,7 +18,8 @@ export function Conversations() {
     queryFn: () => conversationsApi.list(filter),
   });
   const found = query.data?.filter(({ client }) => matches(search, client.name, client.phone_number));
-  const currentId = id ?? found?.[0]?.id;
+  const first = useFirstShown(found);
+  const currentId = id ?? first?.id;
 
   return (
     <Split

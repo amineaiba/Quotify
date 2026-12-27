@@ -12,6 +12,7 @@ import { useI18n } from "../../lib/i18n/I18nContext";
 import { useRowMotion } from "../../lib/motion";
 import { ORDERS_KEY, ordersApi, type OrderStatus } from "../../lib/orders";
 import { matches } from "../../lib/search";
+import { useFirstShown } from "../../lib/useFirstShown";
 import { OrderDetail } from "./OrderDetail";
 
 /** `/orders` is the list, `/orders/:id` opens one. Large screens always show one. */
@@ -29,8 +30,9 @@ export function Orders() {
       (filter === "all" || status === filter) &&
       matches(search, client.name, client.phone_number, ...quote.lines.map((line) => line.name)),
   );
+  const first = useFirstShown(found);
   // Looked up in all orders: an open one stays open when its new status leaves the filter.
-  const selected = id ? data?.find((order) => order.id === id) : found?.[0];
+  const selected = id ? data?.find((order) => order.id === id) : first;
 
   const list = (
     <>

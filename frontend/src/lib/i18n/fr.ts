@@ -36,6 +36,7 @@ export const fr = {
   },
   common: {
     noMatch: (query: string) => `Aucun résultat pour « ${query} »`,
+    open: "Ouvrir",
     back: "Retour",
     loading: "Chargement…",
     retry: "Réessayer",
@@ -97,6 +98,7 @@ export const fr = {
     emptyTitle: "Aucune conversation ici",
     emptyBody: "Les conversations apparaissent quand vos clients écrivent sur WhatsApp.",
     notFound: "Cette conversation n'existe pas",
+    newMessage: "Nouveau message",
     heldReply: "Réponse préparée, pas encore envoyée",
     review: "Vérifier et envoyer",
   },
@@ -253,6 +255,12 @@ export const fr = {
     missingPrice: "Mettez un prix sur chaque ligne.",
     missingTotal: (total: string) => `Écrivez le total de ${total} dans le message pour l'envoyer.`,
     emptyMessage: "Écrivez un message pour l'envoyer.",
+    settled: "Cette réponse a déjà été traitée ailleurs. Rien n'est envoyé d'ici.",
+    arrived: (count: number) =>
+      n(count, {
+        one: "Une nouvelle réponse attend votre accord",
+        other: `${count} nouvelles réponses attendent votre accord`,
+      }),
     sentTo: (name: string) => `Envoyé à ${name}`,
     rejected: (name: string) => `Réponse à ${name} refusée`,
     emptyTitle: "Tout est validé",
