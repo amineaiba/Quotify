@@ -1,13 +1,25 @@
-export function formatPrice(amount: number) {
-  return `${amount.toLocaleString("fr-FR")} DA`;
+import type { Lang } from "./i18n/I18nContext";
+
+const LOCALES: Record<Lang, string> = { fr: "fr-FR", ar: "ar-DZ-u-nu-latn", en: "en-GB" };
+
+/** 11000 -> "11 000", with non-breaking spaces. */
+export function formatNumber(value: number) {
+  return String(value).replace(/\B(?=(\d{3})+$)/g, "\u00a0");
 }
 
-export function formatDateTime(iso: string) {
-  return new Date(iso).toLocaleString("fr-FR", {
-    day: "2-digit",
+export function formatPrice(amount: number, lang: Lang) {
+  const number = formatNumber(amount);
+  // Isolates keep the digits left to right inside Arabic text.
+  return lang === "ar" ? `\u2066${number}\u2069\u00a0دج` : `${number}\u00a0DA`;
+}
+
+export function formatDateTime(iso: string, lang: Lang) {
+  return new Date(iso).toLocaleString(LOCALES[lang], {
+    day: "numeric",
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
+    hourCycle: "h23",
   });
 }
 
