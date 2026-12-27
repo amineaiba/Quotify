@@ -67,17 +67,8 @@ async def create_item(
     return item
 
 
-async def update_item(
-    session: AsyncSession, business_id: uuid.UUID, item_id: uuid.UUID, data: CatalogItemWrite
-) -> CatalogItem | None:
-    item = await get_item(session, business_id, item_id)
-    if item is None:
-        return None
-
-    if item.name != data.name:
-        [vector] = await embed([data.name], "RETRIEVAL_DOCUMENT")
-        item.embedding = vector
-
+async def apply_write(session: AsyncSession, item: CatalogItem, data: CatalogItemWrite) -> None:
+    """Writes the new fields on a loaded item. The embedding and the commit are the caller's."""
     item.name = data.name
     item.unit = data.unit
 
@@ -89,6 +80,19 @@ async def update_item(
     await session.flush()
     item.tiers = [CatalogItemTier(min_qty=t.min_qty, unit_price=t.unit_price) for t in data.tiers]
 
+
+async def update_item(
+    session: AsyncSession, business_id: uuid.UUID, item_id: uuid.UUID, data: CatalogItemWrite
+) -> CatalogItem | None:
+    item = await get_item(session, business_id, item_id)
+    if item is None:
+        return None
+
+    if item.name != data.name:
+        [vector] = await embed([data.name], "RETRIEVAL_DOCUMENT")
+        item.embedding = vector
+
+    await apply_write(session, item, data)
     await session.commit()
     await session.refresh(item, attribute_names=["tiers"])
     return item

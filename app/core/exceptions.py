@@ -37,3 +37,10 @@ class InvalidLineTotals(Exception):
 
 class MessageTotalMismatch(Exception):
     pass
+
+
+class BadImportFile(Exception):
+    """The whole file is refused. `code` says why."""
+
+    def __init__(self, code: str):
+        self.code = code

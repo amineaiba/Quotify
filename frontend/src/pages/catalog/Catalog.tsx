@@ -5,11 +5,13 @@ import { Empty, LoadError, Loading } from "../../components/PageState";
 import { Search } from "../../components/Search";
 import { useToast } from "../../components/Toast";
 import { CATALOG_KEY, catalogApi, type CatalogItem, type CatalogItemInput } from "../../lib/catalog";
+import { download } from "../../lib/download";
 import { useI18n } from "../../lib/i18n/I18nContext";
 import { useRowMotion } from "../../lib/motion";
 import { matches } from "../../lib/search";
 import { CatalogItemDialog } from "./CatalogItemDialog";
 import { CatalogRow } from "./CatalogRow";
+import { ImportDialog } from "./ImportDialog";
 
 export function Catalog() {
   const { t, errorText } = useI18n();
@@ -19,6 +21,7 @@ export function Catalog() {
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<CatalogItem | "new" | null>(null);
   const [marked, setMarked] = useState<CatalogItem | null>(null);
+  const [importing, setImporting] = useState(false);
   const { data, error, refetch } = useQuery({ queryKey: CATALOG_KEY, queryFn: catalogApi.list });
 
   /** Shows the item in the list, even if the search would hide it. */
@@ -60,6 +63,20 @@ export function Catalog() {
     },
   });
 
+  const exportFile = useMutation({
+    mutationFn: catalogApi.export,
+    onSuccess: (file) => {
+      download(t.catalog.csv.exportFile, file);
+      toast({ text: t.catalog.csv.exported });
+    },
+    onError: (error) =>
+      toast({
+        tone: "error",
+        text: errorText(error),
+        action: { label: t.common.retry, onClick: (): void => exportFile.mutate() },
+      }),
+  });
+
   function open(item: CatalogItem | "new") {
     save.reset();
     setEditing(item);
@@ -74,9 +91,30 @@ export function Catalog() {
     <div className="flex max-w-5xl flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-ink-2">{t.catalog.intro}</p>
-        <Button id="add-item" variant="primary" className="w-full sm:w-auto" onClick={() => open("new")}>
-          {t.catalog.add}
-        </Button>
+        {/* On a phone the file actions sit in a small row under the main one. */}
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:items-center">
+          <Button
+            id="add-item"
+            variant="primary"
+            className="w-full sm:order-last sm:w-auto"
+            onClick={() => open("new")}
+          >
+            {t.catalog.add}
+          </Button>
+          <Button size="sm" className="flex-1 sm:flex-none" onClick={() => setImporting(true)}>
+            {t.catalog.csv.import}
+          </Button>
+          {data.length > 0 && (
+            <Button
+              size="sm"
+              className="flex-1 sm:flex-none"
+              pending={exportFile.isPending && t.catalog.csv.export}
+              onClick={() => exportFile.mutate()}
+            >
+              {t.catalog.csv.export}
+            </Button>
+          )}
+        </div>
       </div>
 
       {data.length > 0 && (
@@ -109,6 +147,17 @@ export function Catalog() {
           <p className="mb-3">{t.catalog.emptyBody}</p>
           <p className="text-[15px] text-ink-3">{t.catalog.emptyExample}</p>
         </Empty>
+      )}
+
+      {importing && (
+        <ImportDialog
+          isEmpty={!data.length}
+          onClose={() => setImporting(false)}
+          onImported={() => {
+            setSearch("");
+            setMarked(null);
+          }}
+        />
       )}
 
       {editing && (

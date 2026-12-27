@@ -103,4 +103,27 @@ export async function session() {
     assert.equal(await page.getByText("Yacine Benali").count(), 0);
     await page.context().close();
   });
+
+  await scenario("export and import with an expired token go through", async () => {
+    const page = await newPage(LARGE);
+    await login(page);
+    await page.locator('nav a[href="/catalog"]').click();
+    const exporting = page.getByRole("button", { name: "Exporter" });
+    await exporting.waitFor();
+    const renewals = countRenewals(page);
+
+    await expireToken(page);
+    const downloading = page.waitForEvent("download");
+    await exporting.click();
+    const file = await (await downloading).path();
+    assert.equal(renewals.length, 1);
+
+    await page.unroute("**/api/v1/**");
+    await expireToken(page);
+    await page.getByRole("button", { name: "Importer" }).click();
+    await page.locator('input[type="file"]').setInputFiles(file);
+    await page.getByText("Ce fichier ne change rien.").waitFor();
+    assert.equal(renewals.length, 2);
+    await page.context().close();
+  });
 }

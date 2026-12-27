@@ -98,8 +98,9 @@ function renewSession() {
   return renewal;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  if (path.startsWith(JWT_PATH)) return read<T>(await sendWithToken(path, init));
+/** Every request with the session: renews an expired login once, then repeats the call. */
+async function sendAuthed(path: string, init?: RequestInit): Promise<Response> {
+  if (path.startsWith(JWT_PATH)) return check(await sendWithToken(path, init));
 
   if (!accessToken && hasSession()) await renewSession();
   const used = accessToken;
@@ -108,24 +109,33 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     // Another request may have renewed it already.
     if (accessToken !== used || (await renewSession())) res = await sendWithToken(path, init);
   }
-  return read<T>(res);
+  return check(res);
 }
 
 function sendWithToken(path: string, init?: RequestInit) {
   return send(path, {
     ...init,
     headers: {
-      "Content-Type": "application/json",
+      // The browser writes the header of a file upload itself, with its boundary.
+      ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       ...init?.headers,
     },
   });
 }
 
-async function read<T>(res: Response): Promise<T> {
+async function check(res: Response): Promise<Response> {
   if (!res.ok) throw new ApiError(res.status, await parseErrorDetail(res));
+  return res;
+}
+
+async function read<T>(res: Response): Promise<T> {
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  return read<T>(await sendAuthed(path, init));
 }
 
 /** For the one endpoint (jwt/login) that speaks OAuth2 form-encoding, not JSON. */
@@ -135,11 +145,17 @@ async function requestForm<T>(path: string, fields: Record<string, string>): Pro
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams(fields),
   });
-  return read<T>(res);
+  return read<T>(await check(res));
 }
 
 export const api = {
   get: <T>(path: string) => request<T>(path),
+  getFile: async (path: string) => (await sendAuthed(path)).blob(),
+  postFile: <T>(path: string, file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    return request<T>(path, { method: "POST", body });
+  },
   post: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined }),
   postForm: <T>(path: string, fields: Record<string, string>) => requestForm<T>(path, fields),
