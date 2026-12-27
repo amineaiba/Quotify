@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { AppShell } from "./components/shell/AppShell";
 import { Catalog } from "./pages/catalog/Catalog";
@@ -15,14 +15,15 @@ import { useTheme } from "./lib/useTheme";
 
 function App() {
   const { theme, toggleTheme } = useTheme();
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated } = useAuth();
+  const { state } = useLocation();
 
   return (
     <Routes>
       <Route path="/" element={<Landing theme={theme} onToggleTheme={toggleTheme} />} />
       <Route
         path="/login"
-        element={isAuthenticated && !isLoading ? <Navigate to="/home" replace /> : <Login />}
+        element={isAuthenticated ? <Navigate to={state?.from ?? "/home"} replace /> : <Login />}
       />
       <Route
         element={

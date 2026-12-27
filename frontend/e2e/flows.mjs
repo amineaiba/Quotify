@@ -1,5 +1,6 @@
 // Scenarios that change data, so they run one after the other.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 
 import { apiClient, LARGE, login, newPage, PHONE, ready, scenario, sent, until, visit, whatsapp } from "./helpers.mjs";
 
@@ -210,6 +211,34 @@ export async function flows() {
     await message("« Affiche A2 » est de retour dans vos tarifs");
     await item.getByText(amount(450)).waitFor();
     await remove();
+  });
+
+  await scenario("export, change a price, import with preview; a bad row blocks saving", async () => {
+    await visit(phone, "/catalog");
+    const downloading = phone.waitForEvent("download");
+    await phone.getByRole("button", { name: "Exporter" }).click();
+    const file = await readFile(await (await downloading).path(), "utf8");
+    const changed = file.replace(";100;30", ";100;33");
+    assert.notEqual(changed, file);
+
+    await phone.getByRole("button", { name: "Importer" }).click();
+    const dialog = phone.getByRole("dialog");
+    const choose = (content) =>
+      dialog.locator('input[type="file"]').setInputFiles({ name: "tarifs.csv", mimeType: "text/csv", buffer: Buffer.from(content) });
+    const confirm = dialog.getByRole("button", { name: "Importer" });
+
+    await choose(`${changed}Affiche A1;pièce;1;gratuit\r\n`);
+    await dialog.getByText("le prix doit être un nombre entier").waitFor();
+    await dialog.getByRole("alert").filter({ hasText: "Rien n'est enregistré" }).waitFor();
+    assert.ok(await confirm.isDisabled());
+
+    await choose(changed);
+    await dialog.getByRole("heading", { name: "Ce qui change" }).waitFor();
+    await dialog.getByText(amount(33)).waitFor();
+    await confirm.click();
+    await message("Tarifs importés");
+    await dialog.waitFor({ state: "detached" });
+    await phone.getByRole("listitem").filter({ hasText: "Flyer A5" }).getByText(amount(33)).waitFor();
   });
 
   await scenario("the collapsed sidebar survives a reload, count beside the icon", async () => {
