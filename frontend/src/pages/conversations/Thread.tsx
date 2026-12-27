@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
 import { LinkButton } from "../../components/Button";
+import { Sidebar } from "../../components/Sidebar";
 import { ApiError } from "../../lib/api";
 import { useAuth } from "../../lib/AuthContext";
 import { conversationsApi } from "../../lib/conversations";
@@ -51,18 +52,22 @@ export function Thread({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: 
   const thread = threadQuery.data;
 
   return (
-    <div className="min-h-screen bg-bg text-ink">
-      <ThreadHeader
-        client={thread.client}
-        theme={theme}
-        onToggleTheme={onToggleTheme}
-        onLogout={handleLogout}
-      />
+    <div className="bg-bg text-ink sm:flex sm:min-h-screen">
+      <Sidebar />
 
-      <main className="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-8 sm:px-10">
-        <ThreadMessages messages={thread.messages} />
-        {thread.latest_quote && <ThreadQuoteCard quote={thread.latest_quote} />}
-      </main>
+      <div className="min-w-0 flex-1">
+        <ThreadHeader
+          client={thread.client}
+          theme={theme}
+          onToggleTheme={onToggleTheme}
+          onLogout={handleLogout}
+        />
+
+        <main className="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-8 sm:px-10">
+          <ThreadMessages messages={thread.messages} />
+          {thread.latest_quote && <ThreadQuoteCard quote={thread.latest_quote} />}
+        </main>
+      </div>
     </div>
   );
 }
