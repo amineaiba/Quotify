@@ -39,6 +39,7 @@ The agent is the same for every business. Only the owner's setup changes:
 - [x] Guardrails: confidence score and rate limit hold a reply for review
 - [x] Review endpoints: list, approve, reject
 - [x] Order endpoints: list, read, change status
+- [x] Write to a client on WhatsApp, and pause the agent for one conversation
 - [x] Failed WhatsApp sends are retried and logged
 
 **Dashboard**
@@ -46,6 +47,7 @@ The agent is the same for every business. Only the owner's setup changes:
 - [x] Landing page and login
 - [x] Catalog, inbox, chat, review queue and quote history
 - [x] Orders page: list, details, mark done or cancelled, undo
+- [x] Message box in the chat, with pause and resume for the agent
 - [x] Live updates: new messages, held replies and orders appear by themselves
 
 ## Next
