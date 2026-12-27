@@ -124,12 +124,16 @@ def next_step(history: list[types.Content]) -> types.Part:
         if quantity and any(k in text for k in KEYWORDS):
             return call("search_catalog", message=text)
         if "livraison" in text:
-            return say("Oui, la livraison est gratuite à Alger.")
+            return call("ask_owner", question=text)
+        if "banderole" in text:
+            return say("Oui, on fait aussi des banderoles. Quelle surface ?")
         return say("Bonjour, vous voulez quoi exactement ?", 40)
 
     name, response = results[-1].name, results[-1].response
     if "error" in response:
         return say(f"Erreur : {response['error']}", 0)
+    if name == "ask_owner":
+        return say("Je demande au responsable et je vous réponds.")
     if name == "search_catalog":
         return call("calc_price", item_id=response["items"][0]["id"], quantity=int(quantity[0]))
     if name == "calc_price":

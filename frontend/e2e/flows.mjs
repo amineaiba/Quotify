@@ -49,11 +49,21 @@ export async function flows() {
   });
 
   await scenario("side question, then ok, orders that quote", async () => {
-    await whatsapp("213660000001", "Client Test", "Et la livraison ?");
-    await until("delivery answer", async () => (await sentTo("213660000001")).length === 2);
+    await whatsapp("213660000001", "Client Test", "Vous faites aussi des banderoles ?");
+    await until("side answer", async () => (await sentTo("213660000001")).length === 2);
     await whatsapp("213660000001", "Client Test", "ok");
     const order = await until("order", () => orderOf("Client Test"));
     assert.equal(order.quote.subtotal, 9500);
+  });
+
+  await scenario("a question about a business rule waits for the owner", async () => {
+    await whatsapp("213660000004", "Client Quatre", "Et la livraison ?");
+    const waiting = await until("held reply", () => quoteOf("Client Quatre", "pending"));
+    assert.equal(waiting.hold_reason, "asks_owner");
+    assert.equal((await sentTo("213660000004")).length, 0);
+    await visit(desk, `/review?reply=${waiting.id}`);
+    await text(desk, /vous seul pouvez décider/);
+    await api(`/api/v1/quotes/${waiting.id}/reject`, { method: "POST" });
   });
 
   let held;

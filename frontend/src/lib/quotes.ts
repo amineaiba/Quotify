@@ -2,7 +2,12 @@ import { api } from "./api";
 import type { Client, PriceLine } from "./conversations";
 
 export type QuoteStatus = "pending" | "approved" | "rejected" | "auto_sent";
-export type HoldReason = "low_confidence" | "rate_limited" | "ask_always";
+export type HoldReason =
+  | "low_confidence"
+  | "rate_limited"
+  | "ask_always"
+  | "price_mismatch"
+  | "asks_owner";
 
 export type QuoteListItem = {
   id: string;

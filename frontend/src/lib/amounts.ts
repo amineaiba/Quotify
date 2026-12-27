@@ -24,8 +24,17 @@ function findAmounts(message: string) {
   });
 }
 
-export function hasAmount(message: string, amount: number) {
-  return findAmounts(message).some((found) => found.value === amount);
+const TOTAL = /(?:total|المجموع)[\s:=*]*$/i;
+
+/** The message has this total, and the last "total" it writes is not another number. */
+export function hasTotal(message: string, total: number) {
+  const amounts = findAmounts(message);
+  const written = amounts.filter(
+    (a) => (a.hasCurrency || !a.beforeWord) && TOTAL.test(message.slice(0, a.index)),
+  );
+  return (
+    amounts.some((a) => a.value === total) && (written.at(-1)?.value ?? total) === total
+  );
 }
 
 function format(value: number, like: string) {

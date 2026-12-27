@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { hasAmount, updateAmounts } from "./amounts.ts";
+import { hasTotal, updateAmounts } from "./amounts.ts";
 
 const cases: [string, string, number[], number[], string][] = [
   [
@@ -32,8 +32,10 @@ for (const [name, message, before, after, expected] of cases) {
   test(name, () => assert.equal(updateAmounts(message, before, after), expected));
 }
 
-test("hasAmount reads whole amounts only", () => {
-  assert.ok(hasAmount("Total : 11\u202f000 DA", 11000));
-  assert.ok(!hasAmount("Total : 111 000 DA", 11000));
-  assert.ok(!hasAmount("6 m² pour vous", 6));
+test("hasTotal reads whole amounts only", () => {
+  assert.ok(hasTotal("Total : 11\u202f000 DA", 11000));
+  assert.ok(!hasTotal("Total : 111 000 DA", 11000));
+  assert.ok(!hasTotal("6 m² pour vous", 6));
+  assert.ok(!hasTotal("Cartes : 1 600 DA. Total : 11 100 DA", 1600));
+  assert.ok(hasTotal("Total 500 flyers : 9 500 DA", 9500));
 });
