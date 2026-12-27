@@ -26,7 +26,7 @@ Quotify answers from the business's own price list, in the chat the client alrea
 
 - **Understands the request.** It reads French and Darja (Algerian Arabic), and asks when something is missing.
 - **Prices from the catalog.** It finds the item by meaning. Code, not the AI, multiplies the quantity by the price.
-- **Knows when to stop.** If the agent is not sure, the reply waits. The owner can change the price, send it or refuse it.
+- **Knows when to stop.** If the agent is not sure, the total is wrong, or the client asks for a discount, the reply waits. The owner can change the price, send it or refuse it.
 - **Turns "ok" into an order,** at the total the owner sent.
 - **Lets the owner step in.** They can write to a client from the dashboard, and the agent goes quiet in that chat.
 - **Keeps prices easy to update.** Export the catalog as CSV, edit it, and see what changes before you import it.
@@ -108,9 +108,9 @@ No key? [Try it with fake data](docs/SETUP.md#try-it-with-fake-data). To answer 
 
 | Check | Command | Result on 27 December 2026 |
 |---|---|---|
-| API | `uv run pytest` | 273 tests pass |
+| API | `uv run pytest` | 297 tests pass |
 | Dashboard | `npm test` | 13 tests pass |
-| Browser, on the real API and database | `npm run e2e` | 40 scenarios pass |
+| Browser, on the real API and database | `npm run e2e` | 41 scenarios pass |
 
 The last two run in `frontend/`. Tests never call Gemini or WhatsApp.
 [Test setup and evals](docs/SETUP.md#tests)
@@ -120,7 +120,7 @@ The last two run in `frontend/`. Tests never call Gemini or WhatsApp.
 This is a portfolio project. It has no real clients yet.
 
 - Price is per quantity only. Options like "urgent" are not built.
-- No code checks the price in the AI's text before an automatic reply is sent.
+- Code checks prices in the AI's text only when they are written in digits with a currency, or after "total".
 - No images or voice notes.
 - WhatsApp is connected by hand, not from the dashboard.
 

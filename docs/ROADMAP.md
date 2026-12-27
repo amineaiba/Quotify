@@ -29,7 +29,7 @@ The agent is the same for every business. Only the owner's setup changes:
 - [x] Memory of the whole conversation
 - [x] Several items in one message
 - [x] A confirmed quote becomes an order
-- [x] First evals: catalog search, order confirmation, several items
+- [x] First evals: catalog search, order confirmation, several items, whole chats
 
 **Backend**
 
@@ -94,7 +94,8 @@ No custom formulas. If a request does not fit, the agent sends it to the owner.
 ### Phase 3: Safer agent
 
 - [ ] The AI reads the message, then code calculates the price (still on LangGraph)
-- [ ] Code checks the price in the reply before it is sent
+- [x] Code checks the price in the reply before it is sent
+- [x] Questions about discounts, delivery and other rules wait for the owner
 - [ ] Clear hold rules replace the confidence score, like "size missing" or
       "total too high"
 

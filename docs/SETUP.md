@@ -90,6 +90,7 @@ Each one creates its own fake business and deletes it after.
 ```bash
 uv run python -m evals.confirm_order_eval
 uv run python -m evals.multi_item_eval
+uv run python -m evals.multi_turn_eval
 uv run python -m evals.recall_at_k
 ```
 
@@ -97,7 +98,11 @@ uv run python -m evals.recall_at_k
 
 **Quotes and orders**
 
-- The price in the AI's text is not checked by code before an automatic reply is sent.
+- The price check reads digits with a currency, or right after "total". A price in words, or a bare number
+  in a reply without a calculated price, is not seen.
+- One item can have one quantity per quote. A reply with two quantities of the same item waits for the owner.
+- "Ok" compares the last two quotes only. Items from a quote before those can be missed.
+- When the owner writes a new price in a held reply without price lines, no quote is saved. "Ok" does not order it.
 - "Ok" always confirms the latest quote sent. A client who means an older one is not handled.
 - A new price that the owner writes in a chat message does not change the quote. "Ok" still orders the quote's price.
 - An order is created even when the agent's answer to "ok" is held for review.
@@ -114,6 +119,7 @@ uv run python -m evals.recall_at_k
 **Agent**
 
 - The confidence score comes from the AI itself.
+- The AI decides when a question is for the owner. If it answers a rule by itself with no amount, code does not see it.
 - The whole conversation goes to Gemini each time, with no limit on its length.
 - No answers from business information like opening hours, and no follow-up messages.
 
