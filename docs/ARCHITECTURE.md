@@ -141,7 +141,7 @@ erDiagram
         uuid business_id FK
         uuid conversation_id FK
         uuid quote_id FK "unique — one order per quote"
-        string status "confirmed | cancelled"
+        string status "confirmed | done | cancelled"
         datetime created_at
     }
 ```
@@ -212,6 +212,12 @@ argument, so it always targets the *latest* quote; confirming an older
 one after a newer quote exists isn't handled yet (known gap, see
 `CLAUDE.local.md`). `GET /api/v1/orders` and `GET /api/v1/orders/{id}`
 read them back, same business-scoped pattern as `conversations.py`.
+
+`PATCH /api/v1/orders/{id}` takes `{status, from_status}`. A confirmed order can
+become `done` or `cancelled`, and both can go back to `confirmed`. One `UPDATE`
+changes the row only if it still has `from_status`, else `409`, so two writers
+cannot both win. Nothing is sent to the client. A cancelled order still counts
+for its quote: a new "ok" for the same quote creates no second order.
 
 ## Request flow — WhatsApp webhook
 
@@ -296,4 +302,4 @@ sequenceDiagram
 The settings page reads and writes the business with
 `GET`/`PATCH /api/v1/auth/users/me` (name, `agent_enabled`, `agent_mode`).
 `GET /api/v1/summary` gives the home page the held count, and the quotes sent
-and orders confirmed today (Algiers day).
+and orders confirmed today (Algiers day), without the cancelled ones.
