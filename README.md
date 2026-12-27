@@ -29,7 +29,7 @@ Quotify answers from the business's own price list, in the chat the client alrea
 - **Prices from the catalog.** It finds each product by meaning. Code, not the AI, does the calculation.
 - **Checks before it sends.** Code compares the prices in the message with the calculation. If they differ, the AI corrects it once. If it is still wrong, the reply waits.
 - **Asks the owner.** Discounts, delivery and anything it is not sure about wait for a person. The owner can change the text or the price, send it or refuse it.
-- **Turns "ok" into an order,** at the total the owner sent.
+- **Turns "ok" into an order,** at the total in the quote the client received.
 - **Lets the owner step in.** They can write to a client from the dashboard, and the agent goes quiet in that chat.
 - **Keeps prices easy to update.** Export the catalog as CSV, edit it, and see what changes before you import it.
 
