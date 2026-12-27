@@ -94,3 +94,40 @@ export async function errorState() {
     }
   });
 }
+
+/** Its own browser too. Nothing is stored: every write fails or is given up. */
+export async function failedActions() {
+  await scenario("a failed action says why, and typed text is kept", async () => {
+    const page = await newPage(PHONE);
+    let answer = "dismiss";
+    page.on("dialog", (dialog) => dialog[answer]());
+    await login(page);
+    await page.locator('nav a[href="/catalog"]').click();
+    const failWrites = (route) => (route.request().method() === "GET" ? route.continue() : route.abort());
+    await page.route("**/api/v1/catalog/items**", failWrites);
+
+    const row = page.locator("main li").first();
+    await row.getByRole("button", { name: "Modifier" }).click();
+    const dialog = page.getByRole("dialog");
+    const name = dialog.getByLabel("Nom");
+    await name.fill("Nom changé");
+    await dialog.getByRole("button", { name: "Enregistrer" }).click();
+    await dialog.getByRole("alert").filter({ hasText: "Pas de connexion" }).waitFor();
+
+    for (const leave of [() => name.press("Escape"), () => page.goBack()]) {
+      const asked = page.waitForEvent("dialog");
+      await leave();
+      await asked;
+      assert.equal(await name.inputValue(), "Nom changé");
+      assert.match(page.url(), /catalog$/);
+    }
+    answer = "accept";
+    await dialog.getByRole("button", { name: "Annuler" }).click();
+    await dialog.waitFor({ state: "detached" });
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), "Modifier");
+
+    await row.getByRole("button", { name: "Supprimer" }).click();
+    await row.getByRole("alert").filter({ hasText: "Pas de connexion" }).waitFor();
+    await page.context().close();
+  });
+}

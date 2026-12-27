@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { flows } from "./flows.mjs";
 import { API, APP, close, open, passed, WEB_PORT } from "./helpers.mjs";
 import { screenshots } from "./shots.mjs";
-import { errorState, sweeps } from "./sweeps.mjs";
+import { errorState, failedActions, sweeps } from "./sweeps.mjs";
 
 const frontend = new URL("..", import.meta.url).pathname;
 const root = new URL("../..", import.meta.url).pathname;
@@ -61,6 +61,7 @@ try {
   const results = await Promise.allSettled([flows(), sweeps()]);
   for (const result of results) if (result.status === "rejected") throw result.reason;
   await errorState();
+  await failedActions();
 
   console.log(`\n${passed.length} scenarios passed in ${((Date.now() - started) / 1000).toFixed(1)} s`);
 } catch (error) {
