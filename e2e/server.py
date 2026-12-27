@@ -136,7 +136,9 @@ def next_step(history: list[types.Content]) -> types.Part:
         total = number(response["total"])
         return say(
             f"Salam, {number(response['quantity'])} × {response['name']} : {total} DA.\n"
-            f"Total : {total} DA."
+            f"Total : {total} DA.",
+            # A deadline is not in the catalog, so the README demo gets a held reply.
+            55 if "demain" in text else 95,
         )
     return say("C'est confirmé, merci !")
 

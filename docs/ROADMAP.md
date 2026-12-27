@@ -113,7 +113,8 @@ No custom formulas. If a request does not fit, the agent sends it to the owner.
 ### Phase 6: Show it
 
 - [ ] Live demo: pick a business and chat with its agent, no WhatsApp needed
-- [ ] New README, screenshots and portfolio page
+- [x] New README with a demo and screenshots
+- [ ] Portfolio page
 
 ## Not in this version
 

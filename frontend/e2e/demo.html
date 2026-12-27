@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- The stage of the README demo: the client's phone (drawn here) beside the real dashboard. -->
+<html lang="fr">
+  <meta charset="utf-8" />
+  <style>
+    @font-face { font-family: "Readex Pro"; font-weight: 300 700; src: url("/fonts/readex-pro-latin.woff2"); }
+    * { box-sizing: border-box; margin: 0; }
+    body { width: 800px; height: 700px; padding: 0 20px; background: #2340c7; color: #18213f; font: 17px/1.4 "Readex Pro"; overflow: hidden; }
+    #caption { height: 72px; display: flex; align-items: center; color: #fff; font-size: 27px; font-weight: 600; }
+    main { display: flex; gap: 18px; height: 608px; }
+    #phone { width: 290px; display: flex; flex-direction: column; border: 7px solid #18213f; border-radius: 32px; background: #f1f4f9; overflow: hidden; }
+    header { padding: 16px 16px 14px; background: #18213f; color: #fff; font-weight: 600; }
+    #chat { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding: 12px; }
+    #chat p { max-width: 90%; padding: 9px 13px; border-radius: 16px; white-space: pre-line; background: #fff; border-start-start-radius: 4px; animation: arrive 0.25s ease-out; }
+    #chat .client { align-self: flex-end; background: #f8e08a; border-radius: 16px; border-end-end-radius: 4px; }
+    @keyframes arrive { from { opacity: 0; translate: 0 10px; } }
+    footer { display: flex; align-items: flex-end; gap: 8px; padding: 10px; background: #fff; }
+    #draft { flex: 1; min-height: 44px; padding: 9px 13px; border-radius: 16px; background: #f1f4f9; }
+    #send { width: 44px; height: 44px; border: 0; border-radius: 12px; background: #18213f; }
+    iframe { width: 452px; border: 0; border-radius: 16px; background: #e4eaf3; }
+    #tap { position: fixed; z-index: 1; left: 400px; top: 640px; opacity: 0; width: 40px; height: 40px; margin: -20px; border-radius: 50%; border: 3px solid #fff; background: rgb(24 33 63 / 0.45); box-shadow: 0 2px 8px rgb(24 33 63 / 0.5); pointer-events: none; transition: left 0.45s ease-in-out, top 0.45s ease-in-out, opacity 0.2s, scale 0.14s; }
+    #tap.on { opacity: 1; }
+    #tap.down { scale: 0.65; background: rgb(24 33 63 / 0.8); }
+  </style>
+  <div id="caption"></div>
+  <main>
+    <section id="phone">
+      <header>Imprimerie El Baraka</header>
+      <div id="chat"></div>
+      <footer>
+        <div id="draft"></div>
+        <button id="send" aria-label="Envoyer">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><path d="M12 20V5M5 12l7-7 7 7" /></svg>
+        </button>
+      </footer>
+    </section>
+    <iframe src="/review"></iframe>
+  </main>
+  <div id="tap"></div>
+</html>

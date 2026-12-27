@@ -1,144 +1,134 @@
+<div align="center">
+
+<img src="frontend/public/favicon.svg" width="72" height="72" alt="">
+
 # Quotify
 
-An AI agent that answers a client's WhatsApp message and drafts a price quote.
+**An AI agent that sends price quotes on WhatsApp, and asks the owner when it is not sure.**
 
-Small businesses write quotes by hand and lose clients by answering too late.
-Quotify reads the message (French and Darja mixed), asks for what is missing,
-finds the item in the catalog, calculates the price, and replies.
+[![CI](https://github.com/amineaiba/Quotify/actions/workflows/ci.yml/badge.svg)](https://github.com/amineaiba/Quotify/actions/workflows/ci.yml)
+![FastAPI](https://img.shields.io/badge/FastAPI-Python_3.12+-2340c7)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-pgvector-2340c7)
+![React](https://img.shields.io/badge/React-TypeScript-2340c7)
 
-A reply is sent on its own only when the agent is confident. If not, it is held
-in a review queue. The owner can change the prices, then sends or rejects it.
+<img src="docs/demo.webp" width="830" alt="Demo. A client asks for 500 flyers on WhatsApp. The agent's reply of 9,500 DA waits in the owner's dashboard. The owner changes it to 9,000 DA and sends it. The client answers ok, and a new order of 9,000 DA appears in the dashboard.">
+
+</div>
+
+The demo is the real dashboard and API. The client, the WhatsApp side and the AI answers are fake.
+
+## The problem
+
+Small businesses write quotes by hand. When the answer comes late, the client buys somewhere else.
+Quotify answers from the business's own price list, in the chat the client already uses.
 
 ## What it does
 
-- **Agent**: Gemini function calling in a LangGraph loop. Tools: `search_catalog`,
-  `calc_price`, `confirm_order`. Handles several items in one message.
-- **Catalog**: items with price tiers by quantity. Search uses pgvector embeddings.
-- **Guardrails**: the agent reports a confidence score. A low score or a
-  rate-limited conversation holds the reply for review. Redis rate limit fails open.
-- **Settings**: the owner turns the agent on or off, and picks when a reply waits:
-  always, careful or balanced.
-- **WhatsApp**: Meta Cloud API webhook. Signature check, duplicate protection,
-  reply in the background, retry on failed sends.
-- **Quotes and orders**: only a reply with a price is a quote. When the client
-  confirms, the last quote they received becomes an order, at the total that was sent.
-- **Dashboard**: React app, made for phones first, in French, Arabic (right to left)
-  and English. Home, review queue, inbox, quote history, catalog and settings.
+- **Understands the request.** It reads French and Darja (Algerian Arabic), and asks when something is missing.
+- **Prices from the catalog.** It finds the item by meaning. Code, not the AI, multiplies the quantity by the price.
+- **Knows when to stop.** If the agent is not sure, the reply waits. The owner can change the price, send it or refuse it.
+- **Turns "ok" into an order,** at the total the owner sent.
+- **Lets the owner step in.** They can write to a client from the dashboard, and the agent goes quiet in that chat.
+- **Keeps prices easy to update.** Export the catalog as CSV, edit it, and see what changes before you import it.
+
+The dashboard works on phones and computers, in French, Arabic and English, with a light and a dark theme.
+New messages, waiting replies and orders appear without a reload.
 
 ## Screenshots
 
-All data is fake. The images come from the browser check.
+All data is fake.
 
-![Phones: home, review, a chat, and home in Arabic](docs/screenshots/phones.png)
-![Landing page](docs/screenshots/landing.png)
-![Home: what waits for the owner](docs/screenshots/home.png)
-![Review: change a price before sending](docs/screenshots/review.png)
-![Inbox with a chat and its quote](docs/screenshots/inbox.png)
-![Catalog with price tiers](docs/screenshots/catalog.png)
-![Settings](docs/screenshots/settings.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/inbox-dark.png">
+  <img src="docs/screenshots/inbox-light.png" alt="Messages on a computer: the list of clients, and an open chat with the quote that was sent, a message box and a button to pause the agent.">
+</picture>
 
-## Stack
+<br><br>
 
-Python, FastAPI, PostgreSQL + pgvector, SQLAlchemy 2.0 (async) + Alembic, Redis,
-LangGraph, Gemini. Frontend: React, TypeScript, Vite, Tailwind.
+<img src="docs/screenshots/phones.png" alt="Three phones: an order with its quote, the preview of a price import, and the home page in Arabic, right to left.">
 
-## Run it locally
+## How it works
 
-Postgres (with pgvector) and Redis run in Docker. The API and the frontend run on your machine.
-
+```mermaid
+%%{init: {"flowchart": {"rankSpacing": 28}}}%%
+flowchart TD
+    A[Client asks for a price] --> B[Agent writes a quote]
+    B --> C{Sure?}
+    C -->|Yes| E[Quote sent]
+    C -->|No| D[Owner checks it]
+    D --> E
+    E -->|Client says ok| F[Order created]
 ```
-cp .env.example .env
+
+The backend is FastAPI with PostgreSQL and pgvector. The agent is a LangGraph loop that calls Gemini.
+Redis limits how many replies one chat gets per hour. The dashboard is React, TypeScript and Tailwind.
+More in [Architecture](docs/ARCHITECTURE.md).
+
+## Run it
+
+You need Docker, [uv](https://docs.astral.sh/uv/), Node 24 and a [Gemini API key](https://aistudio.google.com/apikey).
+
+```bash
+git clone https://github.com/amineaiba/Quotify.git
+cd Quotify
+cp .env.example .env.docker   # for the database container
+cp .env.example .env          # for the API
 ```
 
-Fill in `GEMINI_API_KEY` and `JWT_SECRET` in `.env`.
-Change `DATABASE_URL` to the local port:
-`postgresql+asyncpg://quotify:quotify@localhost:5433/quotify`.
+In `.env`, set `GEMINI_API_KEY`, set `JWT_SECRET` to a long random text, and change the database address:
 
+```bash
+DATABASE_URL=postgresql+asyncpg://quotify:quotify@localhost:5433/quotify
 ```
-docker compose up -d db redis
+
+Start the API:
+
+```bash
+docker compose up -d --wait db redis
 uv run alembic upgrade head
 uv run uvicorn app.main:app --reload
 ```
 
-Frontend, in another terminal:
+Start the dashboard in a second terminal:
 
-```
+```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-API: `http://localhost:8000` (docs at `/docs`). Dashboard: `http://localhost:5173`.
+Open <http://localhost:5173>, create an account and add your prices.
 
-Sign up in the dashboard, then add catalog items. To test the agent without WhatsApp,
-log in and call `POST /api/v1/agent/messages` with your access token.
+No key? [Try it with fake data](docs/SETUP.md#try-it-with-fake-data). To answer real chats, [connect WhatsApp](docs/SETUP.md#connect-whatsapp).
 
-### Connect WhatsApp
+> [!IMPORTANT]
+> Use fake data only. The project runs on Gemini's free tier, and Google can use what you send there.
 
-There is no self-serve flow yet. Set the business's number by hand:
+## Tests
 
-```sql
-UPDATE businesses SET whatsapp_phone_number_id = '<phone_number_id>' WHERE email = '<email>';
-```
+| Check | Command | Result on 27 December 2026 |
+|---|---|---|
+| API | `uv run pytest` | 273 tests pass |
+| Dashboard | `npm test` | 13 tests pass |
+| Browser, on the real API and database | `npm run e2e` | 40 scenarios pass |
 
-Then point the Meta webhook to `/api/v1/webhooks/whatsapp` and fill
-`META_APP_SECRET`, `META_VERIFY_TOKEN` and `WHATSAPP_ACCESS_TOKEN` in `.env`.
+The last two run in `frontend/`. Tests never call Gemini or WhatsApp.
+[Test setup and evals](docs/SETUP.md#tests)
 
-## Tests and evals
+## Limits
 
-```
-uv run pytest
-uv run ruff check .
-```
+This is a portfolio project. It has no real clients yet.
 
-Frontend checks:
+- Price is per quantity only. Options like "urgent" are not built.
+- No code checks the price in the AI's text before an automatic reply is sent.
+- No images or voice notes.
+- WhatsApp is connected by hand, not from the dashboard.
 
-```
-cd frontend
-npm run build && npm run lint && npm test
-```
-
-Browser check, on the real dashboard, API and Postgres. Gemini and WhatsApp are
-faked, so it needs no keys. It drops and creates its own database, `quotify_e2e`.
-To run two copies at once, set `QUOTIFY_TEST_DB`, `QUOTIFY_E2E_DB`, `QUOTIFY_E2E_REDIS_DB`, `QUOTIFY_E2E_API_PORT` and `QUOTIFY_E2E_WEB_PORT`.
-
-```
-docker compose up -d db redis
-cd frontend
-npx playwright install --only-shell chromium   # once
-npm run e2e                                    # SHOTS=1 npm run e2e also redoes the screenshots
-```
-
-Evals call the real Gemini API, so they run by hand:
-
-```
-uv run python -m evals.confirm_order_eval
-uv run python -m evals.multi_item_eval
-uv run python evals/recall_at_k.py --token <access token>
-```
-
-## Data rule
-
-Use fake catalog data and fake client messages only. The Gemini key is on the free tier,
-and Google can use that data.
-
-## Known gaps
-
-Left out on purpose. This is a portfolio project.
-
-- **Connect WhatsApp from the dashboard** (Meta Embedded Signup). Needs Meta business verification.
-- **Email verification and password reset.** Needs real email setup.
-- **Background job queue.** A failed reply is retried on send and then logged. It is not queued. The dashboard still shows it as sent.
-- **Approving a quote** saves it as approved before sending. If the send still fails after retries, the endpoint returns an error and the client gets no message.
-- **`confirm_order` always uses the latest quote sent.** A client who confirms an older quote after a new one is not handled.
-- **An order is created even when the answer to the confirmation is held**, for example in the "always" mode.
-- **No cancel flow** for orders, although the `cancelled` status exists.
-- **Full conversation history goes to Gemini.** No cap yet.
-- **No images, voice notes, FAQ answers, client memory or follow-up nudges.** See `docs/ROADMAP.md`.
+[See every known gap](docs/SETUP.md#known-gaps)
 
 ## Docs
 
-- `docs/ARCHITECTURE.md`: stack, data model, request flow
-- `docs/ROADMAP.md`: what is built and what is next
-- `docs/adr/`: why hard-to-reverse decisions were made
-- `docs/specs/` and `docs/plans/`: design docs and plans for each phase
+- [Setup](docs/SETUP.md): WhatsApp, tests, evals, known gaps
+- [Architecture](docs/ARCHITECTURE.md): data model and request flows
+- [Roadmap](docs/ROADMAP.md): what is built and what is next
+- [Decisions](docs/adr/): why the hard-to-change choices were made
