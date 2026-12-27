@@ -1,4 +1,5 @@
 import pytest
+from sqlalchemy import null
 
 from app.core.exceptions import NoConfirmableQuote, OrderAlreadyExists
 from app.models.business import Business, Client
@@ -132,3 +133,14 @@ async def test_confirm_order_works_after_quote_is_approved_via_review_queue(sess
 
     assert order.quote_id == quote.id
     assert order.status == OrderStatus.confirmed
+
+
+@pytest.mark.parametrize("no_price", [None, null()], ids=["json_null", "sql_null"])
+async def test_confirm_order_skips_later_quote_without_price(session, no_price):
+    conversation = await _make_conversation(session)
+    priced = await _add_quote(session, conversation.id, QuoteStatus.auto_sent, _LINES)
+    await _add_quote(session, conversation.id, QuoteStatus.approved, no_price)
+
+    order = await confirm_order(session, conversation.id)
+
+    assert order.quote_id == priced.id

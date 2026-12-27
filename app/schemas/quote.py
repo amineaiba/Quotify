@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, PositiveInt
 
 from app.models.quote import HoldReason, QuoteStatus
 from app.schemas.conversation import ClientOut
@@ -19,10 +19,12 @@ class QuoteListItem(BaseModel):
     lines: list[PriceBreakdown]
     subtotal: int | None
     created_at: datetime
+    client_message: str | None
 
 
 class QuoteApproveRequest(BaseModel):
     message: str
+    line_totals: list[PositiveInt] | None = None
 
 
 class QuoteActionResponse(BaseModel):
@@ -30,3 +32,4 @@ class QuoteActionResponse(BaseModel):
     status: QuoteStatus
     final_message: str | None
     reviewed_at: datetime
+    subtotal: int | None

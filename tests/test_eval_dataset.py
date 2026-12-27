@@ -4,16 +4,16 @@ from pathlib import Path
 CATALOG = json.loads((Path("data") / "catalog.json").read_text(encoding="utf-8"))
 MESSAGES = json.loads((Path("evals") / "datasets" / "messages.json").read_text(encoding="utf-8"))
 
-CATALOG_IDS = {item["id"] for item in CATALOG}
+CATALOG_NAMES = {item["name"] for item in CATALOG}
 
 
-def test_every_gold_id_exists_in_catalog():
+def test_every_gold_name_exists_in_catalog():
     bad = [
         m["text"][:40]
         for m in MESSAGES
-        if m["gold"] is not None and m["gold"] not in CATALOG_IDS
+        if m["gold"] is not None and m["gold"] not in CATALOG_NAMES
     ]
-    assert not bad, f"gold id not in catalog: {bad}"
+    assert not bad, f"gold name not in catalog: {bad}"
 
 
 def test_tiers_min_qty_ascending():

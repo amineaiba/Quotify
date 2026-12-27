@@ -30,3 +30,8 @@ tested.
   new features — it's frozen, not actively maintained.
 - Once the LangGraph version exists, it's what the API endpoint calls.
 - Adding LangGraph is a new phase, not a fix to this one.
+
+## Update, 2026-12-27
+
+`app/agent/loop.py` and its tests were removed in Phase 1. The LangGraph
+version is the only agent now. The old loop is still in git history.

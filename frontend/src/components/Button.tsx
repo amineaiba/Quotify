@@ -5,7 +5,7 @@ type Variant = "primary" | "secondary";
 type Size = "sm" | "md";
 
 const BASE =
-  "inline-flex items-center justify-center rounded-lg border transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+  "inline-flex items-center whitespace-nowrap justify-center rounded-lg border transition-colors duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55";
 
 const VARIANT_CLASSES: Record<Variant, string> = {
   primary:
@@ -14,8 +14,8 @@ const VARIANT_CLASSES: Record<Variant, string> = {
 };
 
 const SIZE_CLASSES: Record<Size, string> = {
-  sm: "px-3.5 py-2 text-sm",
-  md: "px-5 py-3 text-sm",
+  sm: "min-h-11 px-3.5 text-sm",
+  md: "min-h-12 px-5 text-base",
 };
 
 function classes(variant: Variant, size: Size, className: string) {

@@ -26,7 +26,7 @@ function clearSession() {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(() => localStorage.getItem(REFRESH_TOKEN_KEY) !== null);
 
   const refreshStarted = useRef(false);
 
@@ -36,10 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (refreshStarted.current) return;
     refreshStarted.current = true;
     const stored = localStorage.getItem(REFRESH_TOKEN_KEY);
-    if (!stored) {
-      setIsLoading(false);
-      return;
-    }
+    if (!stored) return;
     authApi
       .refresh(stored)
       .then((tokens) => {

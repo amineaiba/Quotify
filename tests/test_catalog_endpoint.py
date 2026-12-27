@@ -4,7 +4,7 @@ from tests.conftest import register_and_login
 FAKE_VECTOR = [0.1] * EMBED_DIM
 
 
-def fake_embed(texts: list[str], task_type: str) -> list[list[float]]:
+async def fake_embed(texts: list[str], task_type: str) -> list[list[float]]:
     return [FAKE_VECTOR for _ in texts]
 
 

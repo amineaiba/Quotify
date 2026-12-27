@@ -8,7 +8,7 @@ from app.models.conversation import Channel, Sender
 from app.models.quote import QuoteStatus
 from app.schemas.pricing import PriceBreakdown
 
-ConversationStatus = Literal["attention", "held", "auto_sent"]
+ConversationStatus = Literal["held", "quoted", "open"]
 
 
 class ClientOut(BaseModel):
@@ -54,5 +54,6 @@ class ConversationDetail(BaseModel):
     id: uuid.UUID
     channel: Channel
     client: ClientOut
+    status: ConversationStatus
     messages: list[MessageOut]
     latest_quote: QuoteSummary | None

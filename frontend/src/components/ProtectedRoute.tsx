@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
+import { Loading } from "./PageState";
 
 /**
  * Renders children only once the stored refresh token has been checked.
@@ -13,8 +14,8 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-bg">
-        <span className="text-sm text-ink-3">Loading…</span>
+      <div className="mx-auto max-w-2xl p-4">
+        <Loading />
       </div>
     );
   }

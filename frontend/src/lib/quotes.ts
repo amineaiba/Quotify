@@ -2,12 +2,13 @@ import { api } from "./api";
 import type { Client, PriceLine } from "./conversations";
 
 export type QuoteStatus = "pending" | "approved" | "rejected" | "auto_sent";
-export type HoldReason = "low_confidence" | "rate_limited";
+export type HoldReason = "low_confidence" | "rate_limited" | "ask_always";
 
 export type QuoteListItem = {
   id: string;
   conversation_id: string;
   client: Client;
+  client_message: string | null;
   draft_message: string;
   confidence: number | null;
   status: QuoteStatus;
@@ -22,12 +23,24 @@ export type QuoteActionResult = {
   status: QuoteStatus;
   final_message: string | null;
   reviewed_at: string;
+  subtotal: number | null;
+};
+
+export type Summary = {
+  held_count: number;
+  quotes_sent_today: number;
+  orders_confirmed_today: number;
 };
 
 export const quotesApi = {
   list: (status?: QuoteStatus) =>
     api.get<QuoteListItem[]>(status ? `/api/v1/quotes?status=${status}` : "/api/v1/quotes"),
-  approve: (id: string, message: string) =>
-    api.post<QuoteActionResult>(`/api/v1/quotes/${id}/approve`, { message }),
+  /** `lineTotals`: one per line, in order. Left out for a reply without a price. */
+  approve: (id: string, message: string, lineTotals?: number[]) =>
+    api.post<QuoteActionResult>(`/api/v1/quotes/${id}/approve`, {
+      message,
+      line_totals: lineTotals,
+    }),
   reject: (id: string) => api.post<QuoteActionResult>(`/api/v1/quotes/${id}/reject`),
+  summary: () => api.get<Summary>("/api/v1/summary"),
 };

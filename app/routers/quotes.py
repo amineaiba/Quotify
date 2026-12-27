@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.users import current_active_business
-from app.core.exceptions import QuoteNotPending
+from app.core.exceptions import InvalidLineTotals, MessageTotalMismatch, QuoteNotPending
 from app.db.session import get_session
 from app.models.business import Business
 from app.models.conversation import Sender
@@ -42,6 +42,7 @@ def _to_list_item(row: QuoteRow) -> QuoteListItem:
         lines=[PriceBreakdown.model_validate(line) for line in (row.quote.lines or [])],
         subtotal=_quote_total(row.quote.lines),
         created_at=row.quote.created_at,
+        client_message=row.client_message,
     )
 
 
@@ -51,6 +52,7 @@ def _to_action_response(quote: Quote) -> QuoteActionResponse:
         status=quote.status,
         final_message=quote.final_message,
         reviewed_at=quote.reviewed_at,
+        subtotal=_quote_total(quote.lines),
     )
 
 
@@ -76,11 +78,15 @@ async def approve_quote_endpoint(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
 
     try:
-        quote = await approve_quote(session, row.quote, body.message)
+        quote = await approve_quote(session, row.quote, body.message, body.line_totals)
     except QuoteNotPending as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="quote is not pending"
         ) from exc
+    except InvalidLineTotals as exc:
+        raise HTTPException(status_code=422, detail="line_totals_mismatch") from exc
+    except MessageTotalMismatch as exc:
+        raise HTTPException(status_code=422, detail="message_total_mismatch") from exc
 
     await save_message(session, row.conversation.id, Sender.agent, body.message)
     await send_message(business.whatsapp_phone_number_id, row.client.phone_number, body.message)

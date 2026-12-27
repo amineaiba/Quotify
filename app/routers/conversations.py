@@ -6,11 +6,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.users import current_active_business
 from app.db.session import get_session
 from app.models.business import Business
-from app.schemas.conversation import ConversationDetail, ConversationSummary, QuoteSummary
+from app.schemas.conversation import (
+    ConversationDetail,
+    ConversationStatus,
+    ConversationSummary,
+    QuoteSummary,
+)
 from app.schemas.pricing import PriceBreakdown
 from app.services.conversation import (
     ConversationSummaryRow,
-    derive_conversation_status,
     get_conversation_thread,
     list_conversations,
 )
@@ -30,30 +34,21 @@ def _to_summary(row: ConversationSummaryRow) -> ConversationSummary:
         channel=row.conversation.channel,
         client=row.client,
         last_message=row.last_message,
-        status=derive_conversation_status(row.latest_quote),
+        status=row.status,
         total=_quote_total(row.latest_quote.lines if row.latest_quote else None),
     )
 
 
-# Filter tabs collapse the 3-way badge into 2 buckets — "needs attention"
-# covers both held and attention, matching the design's two non-"all" tabs.
-_STATUS_FILTERS = {
-    "needs_attention": {"attention", "held"},
-    "auto_sent": {"auto_sent"},
-}
-
-
 @router.get("", response_model=list[ConversationSummary])
 async def list_conversations_endpoint(
-    status_filter: str | None = Query(default=None, alias="status"),
+    status_filter: ConversationStatus | None = Query(default=None, alias="status"),
     business: Business = Depends(current_active_business),
     session: AsyncSession = Depends(get_session),
 ) -> list[ConversationSummary]:
     rows = await list_conversations(session, business.id)
     summaries = [_to_summary(row) for row in rows]
-    allowed = _STATUS_FILTERS.get(status_filter) if status_filter else None
-    if allowed is not None:
-        summaries = [s for s in summaries if s.status in allowed]
+    if status_filter is not None:
+        summaries = [s for s in summaries if s.status == status_filter]
     return summaries
 
 
@@ -79,6 +74,7 @@ async def get_conversation_endpoint(
         id=thread.conversation.id,
         channel=thread.conversation.channel,
         client=thread.client,
+        status=thread.status,
         messages=thread.messages,
         latest_quote=latest_quote,
     )

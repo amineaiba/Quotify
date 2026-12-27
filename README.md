@@ -7,7 +7,7 @@ Quotify reads the message (French and Darja mixed), asks for what is missing,
 finds the item in the catalog, calculates the price, and replies.
 
 A reply is sent on its own only when the agent is confident. If not, it is held
-in a review queue and the owner approves or rejects it.
+in a review queue. The owner can change the prices, then sends or rejects it.
 
 ## What it does
 
@@ -16,20 +16,26 @@ in a review queue and the owner approves or rejects it.
 - **Catalog**: items with price tiers by quantity. Search uses pgvector embeddings.
 - **Guardrails**: the agent reports a confidence score. A low score or a
   rate-limited conversation holds the reply for review. Redis rate limit fails open.
+- **Settings**: the owner turns the agent on or off, and picks when a reply waits:
+  always, careful or balanced.
 - **WhatsApp**: Meta Cloud API webhook. Signature check, duplicate protection,
   reply in the background, retry on failed sends.
-- **Orders**: when a client confirms a quote, it becomes an order.
-- **Dashboard**: React app with catalog, inbox, review queue and quote history.
+- **Quotes and orders**: only a reply with a price is a quote. When the client
+  confirms, the last quote they received becomes an order, at the total that was sent.
+- **Dashboard**: React app, made for phones first, in French, Arabic (right to left)
+  and English. Home, review queue, inbox, quote history, catalog and settings.
 
 ## Screenshots
 
-All data is fake.
+All data is fake. The images come from the browser check.
 
+![Phones: home, review, a chat, and home in Arabic](docs/screenshots/phones.png)
 ![Landing page](docs/screenshots/landing.png)
+![Home: what waits for the owner](docs/screenshots/home.png)
+![Review: change a price before sending](docs/screenshots/review.png)
+![Inbox with a chat and its quote](docs/screenshots/inbox.png)
 ![Catalog with price tiers](docs/screenshots/catalog.png)
-![Conversations inbox](docs/screenshots/inbox.png)
-![Review queue for held quotes](docs/screenshots/review.png)
-![Quote history](docs/screenshots/history.png)
+![Settings](docs/screenshots/settings.png)
 
 ## Stack
 
@@ -85,6 +91,23 @@ uv run pytest
 uv run ruff check .
 ```
 
+Frontend checks:
+
+```
+cd frontend
+npm run build && npm run lint && npm test
+```
+
+Browser check, on the real dashboard, API and Postgres. Gemini and WhatsApp are
+faked, so it needs no keys. It drops and creates its own database, `quotify_e2e`.
+
+```
+docker compose up -d db redis
+cd frontend
+npx playwright install --only-shell chromium   # once
+npm run e2e                                    # SHOTS=1 npm run e2e also redoes the screenshots
+```
+
 Evals call the real Gemini API, so they run by hand:
 
 ```
@@ -104,9 +127,10 @@ Left out on purpose. This is a portfolio project.
 
 - **Connect WhatsApp from the dashboard** (Meta Embedded Signup). Needs Meta business verification.
 - **Email verification and password reset.** Needs real email setup.
-- **Background job queue.** A failed reply is retried on send and then logged. It is not queued. Its quote stays `auto_sent`, so the dashboard shows it as sent.
+- **Background job queue.** A failed reply is retried on send and then logged. It is not queued. The dashboard still shows it as sent.
 - **Approving a quote** saves it as approved before sending. If the send still fails after retries, the endpoint returns an error and the client gets no message.
-- **`confirm_order` always uses the latest quote.** A client who confirms an older quote after a new one is not handled.
+- **`confirm_order` always uses the latest quote sent.** A client who confirms an older quote after a new one is not handled.
+- **An order is created even when the answer to the confirmation is held**, for example in the "always" mode.
 - **No cancel flow** for orders, although the `cancelled` status exists.
 - **Full conversation history goes to Gemini.** No cap yet.
 - **No images, voice notes, FAQ answers, client memory or follow-up nudges.** See `docs/ROADMAP.md`.

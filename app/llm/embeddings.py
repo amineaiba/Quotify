@@ -9,10 +9,10 @@ from app.llm.client import get_client
 EMBED_DIM = 3072
 
 
-def embed(texts: list[str], task_type: str) -> list[list[float]]:
+async def embed(texts: list[str], task_type: str) -> list[list[float]]:
     """task_type: RETRIEVAL_DOCUMENT for catalog text, RETRIEVAL_QUERY for a
     client message. Same text embeds differently depending on which."""
-    response = get_client().models.embed_content(
+    response = await get_client().aio.models.embed_content(
         model=get_settings().embed_model,
         contents=texts,
         config=types.EmbedContentConfig(task_type=task_type),

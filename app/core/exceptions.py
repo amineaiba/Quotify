@@ -29,3 +29,11 @@ class OrderAlreadyExists(Exception):
 
 class QuoteNotPending(Exception):
     pass
+
+
+class InvalidLineTotals(Exception):
+    pass
+
+
+class MessageTotalMismatch(Exception):
+    pass

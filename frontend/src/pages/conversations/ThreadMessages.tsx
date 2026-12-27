@@ -1,31 +1,33 @@
 import type { Message } from "../../lib/conversations";
-import { formatDateTime } from "../../lib/format";
+import { useI18n } from "../../lib/i18n/I18nContext";
+
+/** Module level, so it runs once when a message becomes the newest one. */
+const show = (element: HTMLElement | null) => element?.scrollIntoView({ block: "nearest" });
 
 export function ThreadMessages({ messages }: { messages: Message[] }) {
-  if (messages.length === 0) {
-    return <p className="text-sm text-ink-3">No messages yet.</p>;
-  }
+  const { t, dateTime } = useI18n();
+  if (!messages.length) return <p className="text-ink-3">{t.inbox.noMessages}</p>;
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-[14px] border border-line bg-surface-3 p-4">
-      {messages.map((message) => {
-        const fromClient = message.sender === "client";
-        return (
-          <div
-            key={message.id}
-            className={`max-w-[86%] rounded-xl border border-line px-3 pb-1.5 pt-2.5 text-[13.5px] leading-relaxed ${
-              fromClient
-                ? "self-start bg-surface"
-                : "self-end bg-[color-mix(in_oklab,var(--accent)_10%,var(--surface))]"
-            }`}
-          >
+    <ol className="flex flex-col gap-3">
+      {messages.map((message, index) => (
+        <li
+          key={message.id}
+          ref={index === messages.length - 1 ? show : undefined}
+          className={`w-fit max-w-[86%] scroll-mb-20 rounded-2xl px-4 py-2.5 lg:scroll-mb-4 ${
+            message.sender === "client"
+              ? "self-start rounded-ss-sm bg-surface"
+              : "self-end rounded-ee-sm bg-copy-blue text-on-copy"
+          }`}
+        >
+          <p dir="auto" className="leading-relaxed whitespace-pre-line wrap-anywhere">
             {message.content}
-            <span className="mt-0.5 block text-right font-mono text-[10px] text-ink-3">
-              {formatDateTime(message.created_at)}
-            </span>
-          </div>
-        );
-      })}
-    </div>
+          </p>
+          <time dateTime={message.created_at} className="mt-1 block text-end text-xs opacity-75">
+            {dateTime(message.created_at)}
+          </time>
+        </li>
+      ))}
+    </ol>
   );
 }

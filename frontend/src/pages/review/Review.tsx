@@ -1,56 +1,54 @@
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
-import { Sidebar } from "../../components/Sidebar";
-import { useAuth } from "../../lib/AuthContext";
+import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Empty, Loading, LoadError } from "../../components/PageState";
+import { useI18n } from "../../lib/i18n/I18nContext";
 import { quotesApi } from "../../lib/quotes";
-import type { Theme } from "../../lib/useTheme";
-import { ReviewHeader } from "./ReviewHeader";
-import { ReviewQuoteCard } from "./ReviewQuoteCard";
+import { HeldReply, type ReviewResult } from "./HeldReply";
+import { ReplyQueue } from "./ReplyQueue";
 
-export function Review({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () => void }) {
-  const { logout } = useAuth();
-  const navigate = useNavigate();
-
-  const quotesQuery = useQuery({
+/** `/review?reply=<quote id>` opens one held reply. */
+export function Review() {
+  const { t } = useI18n();
+  const [params, setParams] = useSearchParams();
+  const [notice, setNotice] = useState<ReviewResult | null>(null);
+  const { data, error, refetch } = useQuery({
     queryKey: ["quotes", "pending"],
     queryFn: () => quotesApi.list("pending"),
   });
 
-  async function handleLogout() {
-    await logout();
-    navigate("/");
+  function done(result: ReviewResult) {
+    setNotice(result);
+    window.scrollTo(0, 0);
   }
 
+  if (error && !data) return <LoadError error={error} onRetry={refetch} />;
+  if (!data) return <Loading />;
+
+  const selected = data.find((reply) => reply.id === params.get("reply")) ?? data[0];
+
   return (
-    <div className="bg-bg text-ink sm:flex sm:min-h-screen">
-      <Sidebar />
-
-      <div className="min-w-0 flex-1">
-        <ReviewHeader theme={theme} onToggleTheme={onToggleTheme} onLogout={handleLogout} />
-
-        <main className="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-8 sm:px-10">
-          <div>
-            <h1 className="font-serif text-2xl font-semibold tracking-tight">Review queue</h1>
-            <p className="text-sm text-ink-2">
-              Quotify held these back. Nothing has been sent to the client.
-            </p>
+    <>
+      <p role="status" className="pb-3 font-medium text-accent empty:hidden">
+        {notice && t.review[notice.action](notice.client)}
+      </p>
+      {selected ? (
+        <div className="flex flex-col lg:flex-row lg:gap-8">
+          <ReplyQueue
+            replies={data}
+            selectedId={selected.id}
+            onSelect={(id) => {
+              setNotice(null);
+              setParams({ reply: id }, { replace: true });
+            }}
+          />
+          <div className="mx-auto w-full max-w-xl min-w-0 flex-1 xl:mx-0 xl:max-w-[70rem]">
+            <HeldReply key={selected.id} reply={selected} onDone={done} />
           </div>
-
-          {quotesQuery.isLoading && <p className="text-sm text-ink-3">Loading…</p>}
-          {quotesQuery.isError && (
-            <p className="text-sm text-alert">
-              Couldn't load the review queue. Try reloading the page.
-            </p>
-          )}
-          {quotesQuery.data?.length === 0 && (
-            <div className="flex flex-col items-center gap-1.5 rounded-[14px] border border-dashed border-line-strong bg-surface px-6 py-14 text-center">
-              <span className="text-sm font-medium text-ink-2">Nothing to review</span>
-              <span className="text-sm text-ink-3">Held quotes will show up here.</span>
-            </div>
-          )}
-          {quotesQuery.data?.map((quote) => <ReviewQuoteCard key={quote.id} quote={quote} />)}
-        </main>
-      </div>
-    </div>
+        </div>
+      ) : (
+        <Empty title={t.review.emptyTitle}>{t.review.emptyBody}</Empty>
+      )}
+    </>
   );
 }
