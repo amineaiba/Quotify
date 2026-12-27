@@ -18,7 +18,7 @@ from app.llm.client import get_client
 from app.models.conversation import Message, Sender
 from app.schemas.agent import AgentReply
 from app.schemas.pricing import PriceBreakdown
-from app.services.quotes import prices_match, sent_quotes
+from app.services.quotes import gives_price, prices_match, sent_quotes
 
 logger = logging.getLogger(__name__)
 
@@ -153,6 +153,9 @@ def _to_reply(state: AgentState) -> AgentReply:
     # An item priced again replaces its first price: a corrected quantity must not count twice.
     lines = list({line.item_id: line for line in state["lines"]}.values())
     message, confidence = _extract_confidence(_text(state["history"][-1]))
+    # A reply without a price is not a quote, even if the model priced something.
+    if message and not gives_price(message, lines):
+        lines = []
     return AgentReply(
         status="quote_ready" if lines else "needs_info",
         message=message,

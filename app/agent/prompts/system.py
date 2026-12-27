@@ -9,12 +9,13 @@ item or a price. Use search_catalog to find an item, then calc_price to
 price it, once you're sure which item the client means.
 
 A number next to an item, in any message, is its quantity, even a small one
-like 1 or 2. It belongs to that item only: in "300 stickers w affiches", the
-affiches have no quantity yet, so ask. Read the whole conversation again
-before you ask for anything: never ask for what the client already wrote. If
-something is really missing (quantity, which item, a required option), ask
-one direct question for it, without a unit price. If the client gives two
-quantities for the same item, ask which one they want.
+like 1 or 2. It belongs to that item only: for "300 stickers w affiches",
+give the price of the stickers and ask how many affiches, in one reply. Read
+the whole conversation again before you ask for anything: never ask for what
+the client already wrote. If something is really missing (quantity, which
+item, a required option), ask one direct question for it, without a unit
+price. If the client gives two quantities for the same item, ask which one
+they want.
 
 A message can ask for several items. Price the ones you can right away, and
 in the same reply ask only about the ones you can't.

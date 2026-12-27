@@ -108,7 +108,7 @@ No key? [Try it with fake data](docs/SETUP.md#try-it-with-fake-data). To answer 
 
 | Check | Command | Result on 27 December 2026 |
 |---|---|---|
-| API | `uv run pytest` | 325 tests pass |
+| API | `uv run pytest` | 328 tests pass |
 | Dashboard | `npm test` | 13 tests pass |
 | Browser, on the real API and database | `npm run e2e` | 41 scenarios pass |
 

@@ -175,6 +175,23 @@ async def test_two_quantities_of_one_item_are_held(chat):
     assert (await chat.quotes())[0].hold_reason == HoldReason.price_mismatch
 
 
+async def test_question_without_the_price_it_calculated_is_sent_as_a_message(chat):
+    text = "Chhal men carte de visite rak hab? 200 wella 500?"
+    await chat.write("chhal 500 flyers w cartes ?", price(FLYER_ID, 500), say(text))
+
+    assert chat.sent == [text]
+    assert await chat.quotes() == []
+
+
+@pytest.mark.parametrize("number", ["9 500", "11 100"], ids=["line_total", "larger"])
+async def test_price_without_a_currency_is_still_checked(chat, number):
+    text = f"Flyers {number}. Chhal men carte ?"
+    await chat.write("chhal 500 flyers w cartes ?", price(FLYER_ID, 500), say(text), say(text))
+
+    assert chat.sent == []
+    assert (await chat.quotes())[0].hold_reason == HoldReason.price_mismatch
+
+
 async def test_new_amount_without_a_price_line_is_held(chat):
     await chat.write("500 flyers", price(FLYER_ID, 500), say(FLYERS))
     text = "D'accord, je vous le fais à 8 000 DA."

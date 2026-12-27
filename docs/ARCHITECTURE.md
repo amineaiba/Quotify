@@ -234,6 +234,8 @@ or right after "total":
 
 - **Reply with price lines**: it must state the sum of the lines, and no amount
   other than the sum, a line total or a unit price.
+- **Priced, but the text gives no price** (only a question): the lines are dropped,
+  and it is a normal reply.
 - **Reply without lines**: it may only repeat the last quote sent, with its total.
 - **Same item priced twice in a run**: the last price wins. If the text still
   gives the other one, the check fails.
