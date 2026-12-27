@@ -304,3 +304,4 @@ The settings page reads and writes the business with
 `GET`/`PATCH /api/v1/auth/users/me` (name, `agent_enabled`, `agent_mode`).
 `GET /api/v1/summary` gives the home page the held count, and the quotes sent
 and orders confirmed today (Algiers day), without the cancelled ones.
+The open dashboard polls `GET /api/v1/summary/changes` every 4 seconds and fetches again only what changed.
