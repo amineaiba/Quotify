@@ -11,6 +11,7 @@ from app.db.base import Base
 
 class OrderStatus(enum.StrEnum):
     confirmed = "confirmed"
+    done = "done"
     cancelled = "cancelled"
 
 

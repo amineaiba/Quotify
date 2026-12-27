@@ -34,7 +34,7 @@ async def get_summary(session: AsyncSession, business_id: uuid.UUID) -> SummaryO
         .select_from(Order)
         .where(
             Order.business_id == business_id,
-            Order.status == OrderStatus.confirmed,
+            Order.status != OrderStatus.cancelled,
             Order.created_at >= today,
         )
     )

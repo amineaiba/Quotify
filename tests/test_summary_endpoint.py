@@ -5,6 +5,7 @@ from sqlalchemy import select
 
 from app.models.business import Business
 from app.models.conversation import Channel
+from app.models.order import OrderStatus
 from app.models.quote import QuoteStatus
 from app.schemas.pricing import PriceBreakdown
 from app.services.conversation import get_or_create_client, get_or_create_conversation
@@ -63,3 +64,17 @@ async def test_summary_counts_today_in_algiers_for_one_business(client, session)
         "quotes_sent_today": 0,
         "orders_confirmed_today": 0,
     }
+
+
+async def test_orders_today_counts_done_but_not_cancelled(client, session):
+    headers, conv = await _business(client, session, "c@atelier.dz")
+    await save_quote(session, conv.id, "sent", 95, [_LINE], QuoteStatus.auto_sent)
+    order = await confirm_order(session, conv.id)
+
+    async def counted(status):
+        order.status = status
+        await session.commit()
+        return (await client.get(URL, headers=headers)).json()["orders_confirmed_today"]
+
+    assert await counted(OrderStatus.done) == 1
+    assert await counted(OrderStatus.cancelled) == 0
