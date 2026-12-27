@@ -1,22 +1,62 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { Button } from "../../components/Button";
-import type { CatalogItem } from "../../lib/catalog";
+import { useToast } from "../../components/Toast";
+import { CATALOG_KEY, catalogApi, type CatalogItem } from "../../lib/catalog";
 import { formatNumber } from "../../lib/format";
 import { useI18n } from "../../lib/i18n/I18nContext";
 
 type CatalogRowProps = {
   item: CatalogItem;
-  isDeleting: boolean;
+  /** Set when this item was just added or changed; a new object marks it again. */
+  mark: CatalogItem | null;
   onEdit: () => void;
-  onDelete: () => void;
+  /** Deleted by mistake: creates it again. */
+  onUndo: (item: CatalogItem) => Promise<void>;
 };
 
-export function CatalogRow({ item, isDeleting, onEdit, onDelete }: CatalogRowProps) {
-  const { t, price } = useI18n();
+export function CatalogRow({ item, mark, onEdit, onUndo }: CatalogRowProps) {
+  const { t, price, errorText } = useI18n();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const row = useRef<HTMLLIElement>(null);
   const tiers = [...item.tiers].sort((a, b) => a.min_qty - b.min_qty);
   const flat = tiers.length === 1 && tiers[0].min_qty === 1;
 
+  useEffect(() => {
+    if (!mark || !row.current) return;
+    row.current.scrollIntoView({ block: "nearest" });
+    row.current.animate([{ backgroundColor: "var(--copy-blue)" }, { backgroundColor: "transparent" }], {
+      duration: 1800,
+      easing: "ease-in",
+    });
+    if (document.activeElement === document.body) {
+      row.current.querySelector("button")?.focus({ preventScroll: true });
+    }
+  }, [mark]);
+
+  const remove = useMutation({
+    mutationFn: () => catalogApi.remove(item.id),
+    onSuccess: () => {
+      const el = row.current;
+      if (el?.contains(document.activeElement)) {
+        const near = (el.nextElementSibling ?? el.previousElementSibling)?.querySelector("button");
+        (near ?? document.getElementById("add-item"))?.focus({ preventScroll: true });
+      }
+      queryClient.setQueryData<CatalogItem[]>(CATALOG_KEY, (items) => items?.filter(({ id }) => id !== item.id));
+      queryClient.invalidateQueries({ queryKey: CATALOG_KEY });
+      toast({
+        text: t.catalog.removed(item.name),
+        action: { label: t.common.undo, onClick: () => onUndo(item) },
+      });
+    },
+  });
+
   return (
-    <li className="flex flex-col gap-3 p-4 md:grid md:grid-cols-[minmax(10rem,1fr)_minmax(0,2fr)_auto] md:items-center md:gap-6 md:px-5">
+    <li
+      ref={row}
+      className="flex scroll-mt-4 scroll-mb-40 flex-col gap-3 p-4 first:rounded-t-xl last:rounded-b-xl md:grid md:grid-cols-[minmax(10rem,1fr)_minmax(0,2fr)_auto] md:items-center md:gap-6 md:px-5"
+    >
       <div>
         <h2 className="font-semibold wrap-anywhere">
           <bdi>{item.name}</bdi>
@@ -35,13 +75,21 @@ export function CatalogRow({ item, isDeleting, onEdit, onDelete }: CatalogRowPro
         ))}
       </dl>
       <div className="flex gap-2">
-        <Button size="sm" className="flex-1 md:flex-none" onClick={onEdit}>
+        <Button size="sm" className="flex-1 md:flex-none" disabled={remove.isPending} onClick={onEdit}>
           {t.catalog.edit}
         </Button>
-        <Button size="sm" className="flex-1 text-alert md:flex-none" disabled={isDeleting} onClick={onDelete}>
+        <Button
+          size="sm"
+          className="flex-1 text-alert md:flex-none"
+          pending={remove.isPending && t.catalog.removing}
+          onClick={() => window.confirm(t.catalog.confirmRemove(item.name)) && remove.mutate()}
+        >
           {t.catalog.remove}
         </Button>
       </div>
+      <p role="alert" className="text-sm font-medium text-alert empty:hidden md:col-span-full md:text-end">
+        {remove.error && errorText(remove.error)}
+      </p>
     </li>
   );
 }

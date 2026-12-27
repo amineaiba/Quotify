@@ -1,12 +1,16 @@
 import { useI18n } from "../../lib/i18n/I18nContext";
 
-type SaveStateProps = { isPending: boolean; isSuccess: boolean; error: unknown };
-
-export function SaveState({ isPending, isSuccess, error }: SaveStateProps) {
+/** Beside the setting: that it is being saved, or why it was not. The message says "Saved". */
+export function SaveState({ isPending, error }: { isPending?: boolean; error: unknown }) {
   const { t, errorText } = useI18n();
   return (
-    <p role="status" className={`text-sm font-medium empty:hidden ${error ? "text-alert" : "text-accent"}`}>
-      {error ? errorText(error) : isPending ? t.settings.saving : isSuccess && t.settings.saved}
-    </p>
+    <>
+      <p role="status" className="text-sm font-medium text-accent empty:hidden">
+        {isPending && t.settings.saving}
+      </p>
+      <p role="alert" className="text-sm font-medium text-alert empty:hidden">
+        {!!error && errorText(error)}
+      </p>
+    </>
   );
 }

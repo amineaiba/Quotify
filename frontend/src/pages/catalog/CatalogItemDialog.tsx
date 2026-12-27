@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../components/Button";
 import type { CatalogItem, CatalogItemInput } from "../../lib/catalog";
 import { useI18n } from "../../lib/i18n/I18nContext";
 import { inputClass } from "../../lib/styles";
+import { useUnsavedGuard } from "../../lib/useUnsavedGuard";
 import { TierFields, type TierRow } from "./TierFields";
 
 type DialogProps = {
@@ -28,6 +29,21 @@ export function CatalogItemDialog({ item, isSaving, errorMessage, onCancel, onSa
   const [unit, setUnit] = useState(item?.unit ?? "");
   const [tiers, setTiers] = useState(() => toRows(item));
   const [sameQty, setSameQty] = useState(false);
+  const values = JSON.stringify([name, unit, tiers]);
+  const [savedValues] = useState(values);
+  const canLeave = useUnsavedGuard(values !== savedValues);
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  // Closing before the unmount gives the focus back to the button that opened it.
+  useLayoutEffect(() => {
+    const el = dialog.current;
+    el?.showModal();
+    return () => el?.close();
+  }, []);
+
+  function leave() {
+    if (!isSaving && canLeave()) onCancel();
+  }
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -42,10 +58,17 @@ export function CatalogItemDialog({ item, isSaving, errorMessage, onCancel, onSa
 
   return (
     <dialog
-      ref={(dialog) => {
-        if (dialog && !dialog.open) dialog.showModal();
+      ref={dialog}
+      onCancel={(e) => {
+        e.preventDefault();
+        leave();
       }}
-      onClose={onCancel}
+      onClose={({ currentTarget: el }) => {
+        // Only when the browser closed it by itself: a second Escape, or "back" on Android.
+        if (el.open || !el.isConnected) return;
+        el.showModal();
+        leave();
+      }}
       aria-labelledby="item-title"
       className="mx-auto mt-auto mb-0 max-h-[92dvh] w-full max-w-lg rounded-t-2xl bg-surface text-ink shadow-soft backdrop:bg-black/50 sm:mb-auto sm:rounded-2xl"
     >
@@ -81,10 +104,10 @@ export function CatalogItemDialog({ item, isSaving, errorMessage, onCancel, onSa
             {sameQty ? t.catalog.sameQty : errorMessage}
           </p>
           <div className="flex gap-2">
-            <Button type="submit" variant="primary" className="flex-1" disabled={isSaving}>
-              {isSaving ? t.catalog.saving : t.catalog.save}
+            <Button type="submit" variant="primary" className="flex-1" pending={isSaving && t.settings.saving}>
+              {t.catalog.save}
             </Button>
-            <Button onClick={onCancel}>{t.catalog.cancel}</Button>
+            <Button disabled={isSaving} onClick={leave}>{t.catalog.cancel}</Button>
           </div>
         </div>
       </form>
