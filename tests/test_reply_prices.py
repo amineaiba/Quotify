@@ -282,6 +282,26 @@ async def test_answer_without_text_is_held(chat, answer, pricing):
     assert (quote.draft_message, quote.hold_reason) == ("", HoldReason.low_confidence)
 
 
+@pytest.mark.parametrize(
+    ("text", "sent"),
+    [
+        ("ого_thought\nSalam, chhal men carte ?", False),
+        ("_thought\nSalam, chhal men carte ?", False),
+        ("Salam, сhhal men carte ?", False),  # a Cyrillic letter
+        ("您好, chhal men carte ?", False),
+        ("Ça va 👍🏽 ! L’œuvre fait 3 × 2 m², n° 4, nº 5 — d'accord ?", True),
+        ("أهلًا، شحال من كَارْت تحتاج؟ ٢٠٠ ولا ٥٠٠ ـ پ ڨ", True),
+    ],
+)
+async def test_garbled_reply_is_held(chat, text, sent):
+    await chat.write("salam", say(text))
+
+    assert chat.sent == ([text] if sent else [])
+    assert [q.hold_reason for q in await chat.quotes()] == (
+        [] if sent else [HoldReason.low_confidence]
+    )
+
+
 async def test_cut_reply_is_held_without_its_broken_line(chat):
     await chat.write("500 flyers", price(FLYER_ID, 500), parts(f"{FLYERS}\n\nCONF"))
 
