@@ -139,6 +139,16 @@ def _stated_prices(message: str) -> tuple[set[int], int | None]:
     return prices, last_total
 
 
+def gives_price(message: str, lines: list[PriceBreakdown]) -> bool:
+    """False when the lines were priced but the message says nothing of it.
+
+    A number as large as a line total counts too: it can be a price without its currency.
+    """
+    prices, _ = _stated_prices(message)
+    lowest = min((line.total for line in lines), default=0)
+    return bool(prices) or any(_to_int(n) >= lowest for n in _NUMBER_RE.findall(message))
+
+
 def prices_match(
     message: str, lines: list[PriceBreakdown], last_sent: list[PriceBreakdown]
 ) -> bool:

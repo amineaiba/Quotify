@@ -234,6 +234,8 @@ or right after "total":
 
 - **Reply with price lines**: it must state the sum of the lines, and no amount
   other than the sum, a line total or a unit price.
+- **Priced, but the text gives no price** (only a question): the lines are dropped,
+  and it is a normal reply.
 - **Reply without lines**: it may only repeat the last quote sent, with its total.
 - **Same item priced twice in a run**: the last price wins. If the text still
   gives the other one, the check fails.
@@ -244,6 +246,10 @@ is still wrong, it is held with `price_mismatch`.
 `ask_owner` is a tool that does nothing by itself. The model calls it for a
 discount, a delivery or any rule that is not in the catalog. The call is the
 signal: the reply is held with `asks_owner`, at any confidence.
+
+Gemini can split one answer over several parts, so the text of all parts is
+joined, without its thoughts. An answer with no text, or with a missing or broken
+confidence line (a cut answer), has no confidence, so it is held.
 
 ## Request flow — WhatsApp webhook
 
