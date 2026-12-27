@@ -1,14 +1,23 @@
+import logging
 import uuid
-from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select, update
+import httpx
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from app.core.exceptions import MessageNotSent
 from app.models.business import Business, Client
 from app.models.conversation import Channel, Conversation, Message, Sender
-from app.models.quote import Quote, QuoteStatus
+from app.models.quote import HAS_PRICE_LINES, Quote, QuoteStatus
+from app.whatsapp.client import may_have_arrived, send_message
+
+logger = logging.getLogger(__name__)
+
+# WhatsApp allows free text only this long after the client's last message.
+WRITE_WINDOW = timedelta(hours=24)
 
 
 async def get_business_by_whatsapp_phone_number_id(
@@ -117,34 +126,126 @@ async def get_conversation_for_business(
     return result.scalar_one_or_none()
 
 
-async def get_latest_quote(
+async def lock_conversation(
+    session: AsyncSession, conversation_id: uuid.UUID
+) -> Conversation | None:
+    """The row as it is now. Until this transaction ends, nobody else can pause or resume it."""
+    return await session.get(
+        Conversation,
+        conversation_id,
+        # FOR NO KEY UPDATE: does not wait for a message or an order being added to it.
+        with_for_update={"key_share": True},
+        populate_existing=True,
+    )
+
+
+async def set_agent_paused(
+    session: AsyncSession, business_id: uuid.UUID, conversation_id: uuid.UUID, paused: bool
+) -> None:
+    """Changes nothing when it already is so: resuming twice must not drop a new reply."""
+    stmt = update(Conversation).where(
+        Conversation.id == conversation_id, Conversation.business_id == business_id
+    )
+    if paused:
+        stmt = stmt.where(Conversation.agent_paused_at.is_(None)).values(agent_paused_at=func.now())
+    else:
+        stmt = stmt.where(Conversation.agent_paused_at.is_not(None)).values(
+            agent_paused_at=None, agent_resumed_at=func.clock_timestamp()
+        )
+    await session.execute(stmt)
+    await session.commit()
+
+
+def write_until(messages: list[Message]) -> datetime | None:
+    """When WhatsApp stops accepting free text. None: the client never wrote."""
+    asked = [m.created_at for m in messages if m.sender == Sender.client]
+    return max(asked) + WRITE_WINDOW if asked else None
+
+
+async def write_to_client(
     session: AsyncSession,
+    business: Business,
     conversation_id: uuid.UUID,
-    status: QuoteStatus | Sequence[QuoteStatus] | None = None,
-) -> Quote | None:
-    stmt = select(Quote).where(Quote.conversation_id == conversation_id)
-    if isinstance(status, QuoteStatus):
-        stmt = stmt.where(Quote.status == status)
-    elif status is not None:
-        stmt = stmt.where(Quote.status.in_(status))
-    stmt = stmt.order_by(Quote.created_at.desc(), Quote.id.desc()).limit(1)
-    result = await session.execute(stmt)
-    return result.scalar_one_or_none()
+    message_id: uuid.UUID,
+    content: str,
+) -> Message | None:
+    """Sends the owner's message and pauses the agent, both or neither.
 
-
-def derive_conversation_status(latest_quote: Quote | None) -> str:
-    """Inbox badge for a conversation, from its latest quote.
-
-    No quote yet, or one with no priced lines (a clarifying question, an
-    out-of-catalog item) -> "attention". Auto-sent quotes -> "auto_sent".
-    Anything else (pending, or the not-yet-reachable approved/rejected)
-    -> "held".
+    None if the conversation is not theirs. The lock makes requests take turns,
+    so a second one with the same `message_id` finds the message stored.
     """
-    if latest_quote is None or not latest_quote.lines:
-        return "attention"
-    if latest_quote.status == "auto_sent":
-        return "auto_sent"
-    return "held"
+    if await get_conversation_for_business(session, business.id, conversation_id) is None:
+        return None
+    conversation = await lock_conversation(session, conversation_id)
+    stored = await session.get(Message, message_id)
+    if stored is not None:
+        if stored.conversation_id != conversation_id:
+            raise MessageNotSent("message_id_taken")
+        return stored
+
+    if not business.whatsapp_phone_number_id:
+        raise MessageNotSent("no_whatsapp_number")
+    until = write_until(await get_conversation_history(session, conversation_id))
+    if until is None or until <= datetime.now(UTC):
+        raise MessageNotSent("outside_24_hours")
+    client = await session.get(Client, conversation.client_id)
+
+    if not conversation.agent_paused:
+        conversation.agent_paused_at = func.now()
+    message = Message(
+        id=message_id, conversation_id=conversation_id, sender=Sender.staff, content=content
+    )
+    try:
+        async with session.begin_nested():
+            session.add(message)
+            conversation.last_message_at = func.now()
+            await session.flush()
+            await send_message(
+                business.whatsapp_phone_number_id, client.phone_number, content, attempts=1
+            )
+    except httpx.HTTPError as err:
+        logger.warning("owner message not sent: conversation_id=%s %r", conversation_id, err)
+        if not may_have_arrived(err):
+            await session.rollback()
+            raise MessageNotSent("not_sent") from err
+        # The client may be reading it, so the agent stays quiet.
+        await session.commit()
+        raise MessageNotSent("maybe_sent") from err
+    await session.commit()
+    return message
+
+
+def _shown_quotes():
+    """Per conversation, rank 1 is the quote to show: the held reply if any, else the
+    latest priced quote. `was_quoted` says whether a priced quote was ever sent."""
+    sent = Quote.status.in_((QuoteStatus.auto_sent, QuoteStatus.approved))
+    ranked = (
+        select(
+            Quote,
+            func.row_number()
+            .over(
+                partition_by=Quote.conversation_id,
+                order_by=(
+                    (Quote.status == QuoteStatus.pending).desc(),
+                    Quote.created_at.desc(),
+                    Quote.id.desc(),
+                ),
+            )
+            .label("rn"),
+            func.bool_or(and_(sent, HAS_PRICE_LINES))
+            .over(partition_by=Quote.conversation_id)
+            .label("was_quoted"),
+        )
+        .where(or_(Quote.status == QuoteStatus.pending, HAS_PRICE_LINES))
+        .subquery()
+    )
+    return ranked, aliased(Quote, ranked)
+
+
+def _conversation_status(quote: Quote | None, was_quoted: bool | None) -> str:
+    if quote is not None and quote.status == QuoteStatus.pending:
+        return "held"
+    return "quoted" if was_quoted else "open"
 
 
 @dataclass
@@ -153,6 +254,7 @@ class ConversationSummaryRow:
     client: Client
     last_message: Message | None
     latest_quote: Quote | None
+    status: str
 
 
 async def list_conversations(
@@ -160,7 +262,7 @@ async def list_conversations(
 ) -> list[ConversationSummaryRow]:
     """One conversation per row, newest thread first.
 
-    Latest message and latest quote per conversation come from the same
+    Latest message and shown quote per conversation come from the same
     query (a window function each, not a subquery per row) rather than
     N+1 lookups.
     """
@@ -171,15 +273,10 @@ async def list_conversations(
     message_rank = select(Message, message_row_number.label("rn")).subquery()
     latest_message = aliased(Message, message_rank)
 
-    quote_order = (Quote.created_at.desc(), Quote.id.desc())
-    quote_row_number = func.row_number().over(
-        partition_by=Quote.conversation_id, order_by=quote_order
-    )
-    quote_rank = select(Quote, quote_row_number.label("rn")).subquery()
-    latest_quote = aliased(Quote, quote_rank)
+    quote_rank, latest_quote = _shown_quotes()
 
     stmt = (
-        select(Conversation, Client, latest_message, latest_quote)
+        select(Conversation, Client, latest_message, latest_quote, quote_rank.c.was_quoted)
         .join(Client, Client.id == Conversation.client_id)
         .outerjoin(
             latest_message,
@@ -194,8 +291,14 @@ async def list_conversations(
     )
     result = await session.execute(stmt)
     return [
-        ConversationSummaryRow(conversation=conv, client=cl, last_message=msg, latest_quote=quote)
-        for conv, cl, msg, quote in result.all()
+        ConversationSummaryRow(
+            conversation=conv,
+            client=cl,
+            last_message=msg,
+            latest_quote=quote,
+            status=_conversation_status(quote, was_quoted),
+        )
+        for conv, cl, msg, quote, was_quoted in result.all()
     ]
 
 
@@ -205,6 +308,7 @@ class ConversationThread:
     client: Client
     messages: list[Message]
     latest_quote: Quote | None
+    status: str
 
 
 async def get_conversation_thread(
@@ -216,7 +320,16 @@ async def get_conversation_thread(
 
     client = await session.get(Client, conversation.client_id)
     messages = await get_conversation_history(session, conversation_id)
-    latest_quote = await get_latest_quote(session, conversation_id)
+    quote_rank, shown = _shown_quotes()
+    stmt = select(shown, quote_rank.c.was_quoted).where(
+        quote_rank.c.conversation_id == conversation_id, quote_rank.c.rn == 1
+    )
+    row = (await session.execute(stmt)).first()
+    latest_quote, was_quoted = row if row else (None, False)
     return ConversationThread(
-        conversation=conversation, client=client, messages=messages, latest_quote=latest_quote
+        conversation=conversation,
+        client=client,
+        messages=messages,
+        latest_quote=latest_quote,
+        status=_conversation_status(latest_quote, was_quoted),
     )

@@ -51,7 +51,7 @@ async def test_list_conversations_returns_scoped_data(client, session):
     row = body[0]
     assert row["client"]["name"] == "Amine"
     assert row["last_message"]["content"] == "salam"
-    assert row["status"] == "auto_sent"
+    assert row["status"] == "quoted"
     assert row["total"] == 14400
 
 
@@ -75,7 +75,7 @@ async def test_list_conversations_filters_by_status(client, session):
     await save_message(session, waiting_conv.id, Sender.client, "bonjour")
 
     response = await client.get(
-        "/api/v1/conversations", params={"status": "needs_attention"}, headers=headers
+        "/api/v1/conversations", params={"status": "open"}, headers=headers
     )
 
     assert response.status_code == 200
@@ -119,3 +119,34 @@ async def test_get_unknown_conversation_returns_404(client, session):
         "/api/v1/conversations/00000000-0000-0000-0000-000000000000", headers=headers
     )
     assert response.status_code == 404
+
+
+async def test_status_and_shown_quote_follow_the_held_reply(client, session):
+    headers = await _auth_headers(client, "h@atelier.dz")
+    business_id = await _business_id(session, "h@atelier.dz")
+    cl = await get_or_create_client(session, business_id, "+213555000000", name="Amine")
+    conv = await get_or_create_conversation(session, business_id, cl.id, Channel.whatsapp)
+
+    async def view(status):
+        listed = await client.get(
+            "/api/v1/conversations", params={"status": status}, headers=headers
+        )
+        detail = await client.get(f"/api/v1/conversations/{conv.id}", headers=headers)
+        [row] = listed.json()
+        assert detail.json()["status"] == row["status"] == status
+        return row["total"], detail.json()["latest_quote"]
+
+    await save_quote(session, conv.id, "salam", 95, [], QuoteStatus.auto_sent)
+    assert await view("open") == (None, None)
+
+    await save_quote(session, conv.id, "devis", 95, [_LINE], QuoteStatus.auto_sent)
+    await save_quote(session, conv.id, "de rien", 95, [], QuoteStatus.approved)
+    total, latest = await view("quoted")
+    assert total == latest["subtotal"] == 14400
+
+    held_line = _LINE.model_copy(update={"total": 100})
+    await save_quote(session, conv.id, "held", 40, [held_line], QuoteStatus.pending)
+    await save_quote(session, conv.id, "later", 95, [_LINE], QuoteStatus.auto_sent)
+    total, latest = await view("held")
+    assert total == latest["subtotal"] == 100
+    assert latest["status"] == "pending"

@@ -1,8 +1,9 @@
 import { api } from "./api";
+import type { QuoteStatus } from "./quotes";
 
 export type Sender = "client" | "agent" | "staff";
-export type ConversationStatus = "attention" | "held" | "auto_sent";
-export type ConversationFilter = "all" | "needs_attention" | "auto_sent";
+export type ConversationStatus = "held" | "quoted" | "open";
+export type ConversationFilter = "all" | ConversationStatus;
 
 export type Client = { name: string | null; phone_number: string };
 
@@ -14,6 +15,7 @@ export type ConversationSummary = {
   client: Client;
   last_message: LastMessage | null;
   status: ConversationStatus;
+  agent_paused: boolean;
   total: number | null;
 };
 
@@ -30,7 +32,7 @@ export type PriceLine = {
 };
 
 export type QuoteSummary = {
-  status: "pending" | "approved" | "rejected" | "auto_sent";
+  status: QuoteStatus;
   lines: PriceLine[];
   subtotal: number;
 };
@@ -39,6 +41,10 @@ export type ConversationDetail = {
   id: string;
   channel: "whatsapp";
   client: Client;
+  status: ConversationStatus;
+  agent_paused: boolean;
+  /** WhatsApp refuses free text after this. Null when the client never wrote. */
+  write_until: string | null;
   messages: Message[];
   latest_quote: QuoteSummary | null;
 };
@@ -49,4 +55,9 @@ export const conversationsApi = {
       filter === "all" ? "/api/v1/conversations" : `/api/v1/conversations?status=${filter}`,
     ),
   get: (id: string) => api.get<ConversationDetail>(`/api/v1/conversations/${id}`),
+  setPaused: (id: string, paused: boolean) =>
+    api.patch<ConversationDetail>(`/api/v1/conversations/${id}`, { agent_paused: paused }),
+  /** The same `messageId` is never sent twice. */
+  write: (id: string, messageId: string, content: string) =>
+    api.post<Message>(`/api/v1/conversations/${id}/messages`, { id: messageId, content }),
 };

@@ -19,6 +19,9 @@ class QuoteStatus(enum.StrEnum):
 class HoldReason(enum.StrEnum):
     low_confidence = "low_confidence"
     rate_limited = "rate_limited"
+    ask_always = "ask_always"
+    price_mismatch = "price_mismatch"
+    asks_owner = "asks_owner"
 
 
 class Quote(Base):
@@ -28,7 +31,10 @@ class Quote(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     conversation_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True),
+        ForeignKey("conversations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
     )
     draft_message: Mapped[str] = mapped_column(String, nullable=False)
     final_message: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -48,3 +54,7 @@ class Quote(Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+# A missing price is stored as JSON null, which `IS NOT NULL` lets through.
+HAS_PRICE_LINES = func.json_typeof(Quote.lines) == "array"

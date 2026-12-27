@@ -86,6 +86,16 @@ async def test_messages_turn_limit_returns_503(client, session, monkeypatch):
     assert response.status_code == 503
 
 
+async def test_messages_answer_without_text_returns_503(client, session, monkeypatch):
+    _, headers = await _login(client, session)
+    client_double = GraphFakeClient([None])
+    monkeypatch.setattr("app.agent.graph.get_client", lambda: client_double)
+
+    response = await client.post(URL, json={"message": "500 flyers"}, headers=headers)
+
+    assert response.status_code == 503
+
+
 async def test_messages_unknown_conversation_id_returns_404(client, session):
     _, headers = await _login(client, session)
 

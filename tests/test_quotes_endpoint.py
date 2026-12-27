@@ -1,10 +1,16 @@
+import pytest
 from sqlalchemy import select
 
 from app.models.business import Business
 from app.models.conversation import Channel, Message, Sender
 from app.models.quote import QuoteStatus
 from app.schemas.pricing import PriceBreakdown
-from app.services.conversation import get_or_create_client, get_or_create_conversation
+from app.services.conversation import (
+    get_or_create_client,
+    get_or_create_conversation,
+    save_message,
+)
+from app.services.orders import confirm_order
 from app.services.quotes import save_quote
 from tests.conftest import register_and_login
 
@@ -79,25 +85,25 @@ async def test_approve_quote_sends_message_and_updates_status(client, session, m
 
     response = await client.post(
         f"/api/v1/quotes/{quote.id}/approve",
-        json={"message": "9500 DA, livraison incluse"},
+        json={"message": "14 400 DA, livraison incluse"},
         headers=headers,
     )
 
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "approved"
-    assert body["final_message"] == "9500 DA, livraison incluse"
+    assert body["final_message"] == "14 400 DA, livraison incluse"
     assert sent == {
         "phone_number_id": None,
         "to": "+213555000000",
-        "text": "9500 DA, livraison incluse",
+        "text": "14 400 DA, livraison incluse",
     }
 
     messages = await session.execute(
         select(Message).where(Message.conversation_id == conv.id, Message.sender == Sender.agent)
     )
     saved = messages.scalars().one()
-    assert saved.content == "9500 DA, livraison incluse"
+    assert saved.content == "14 400 DA, livraison incluse"
 
 
 async def test_approve_quote_returns_409_when_not_pending(client, session, monkeypatch):
@@ -180,3 +186,110 @@ async def test_reject_quote_returns_409_when_not_pending(client, session):
     response = await client.post(f"/api/v1/quotes/{quote.id}/reject", headers=headers)
 
     assert response.status_code == 409
+
+
+async def _pending_quote(client, session, lines):
+    headers = await _auth_headers(client, "j@atelier.dz")
+    business_id = await _business_id(session, "j@atelier.dz")
+    cl = await get_or_create_client(session, business_id, "+213555000000", name="Amine")
+    conv = await get_or_create_conversation(session, business_id, cl.id, Channel.whatsapp)
+    await save_message(session, conv.id, Sender.client, "salam")
+    await save_message(session, conv.id, Sender.client, "chhal 6 m2?")
+    await save_message(session, conv.id, Sender.agent, "un instant")
+    quote = await save_quote(session, conv.id, "devis", 40, lines, QuoteStatus.pending)
+    await save_message(session, conv.id, Sender.client, "allo?")
+    return headers, conv, quote
+
+
+def _mute_whatsapp(monkeypatch) -> list[str]:
+    sent = []
+
+    async def fake_send_message(phone_number_id, to, text):
+        sent.append(text)
+
+    monkeypatch.setattr("app.routers.quotes.send_message", fake_send_message)
+    return sent
+
+
+async def test_history_has_priced_quotes_only_pending_has_every_held_reply(client, session):
+    headers, conv, _ = await _pending_quote(client, session, [])
+    await save_quote(session, conv.id, "rejected, no price", 40, [], QuoteStatus.rejected)
+    await save_quote(session, conv.id, "sent", 95, [_LINE], QuoteStatus.auto_sent)
+
+    history = await client.get("/api/v1/quotes", headers=headers)
+    pending = await client.get("/api/v1/quotes", params={"status": "pending"}, headers=headers)
+
+    assert [q["draft_message"] for q in history.json()] == ["sent"]
+    assert [q["draft_message"] for q in pending.json()] == ["devis"]
+    assert pending.json()[0]["client_message"] == "chhal 6 m2?"
+
+
+async def test_edited_line_totals_reach_the_quote_and_the_order(client, session, monkeypatch):
+    headers, conv, quote = await _pending_quote(client, session, [_LINE, _LINE])
+    _mute_whatsapp(monkeypatch)
+
+    response = await client.post(
+        f"/api/v1/quotes/{quote.id}/approve",
+        json={"message": "Total: 21.000 DA", "line_totals": [11000, 10000]},
+        headers=headers,
+    )
+    await confirm_order(session, conv.id)
+
+    assert response.json()["subtotal"] == 21000
+    orders = (await client.get("/api/v1/orders", headers=headers)).json()
+    assert orders[0]["quote"]["subtotal"] == 21000
+    assert [line["total"] for line in orders[0]["quote"]["lines"]] == [11000, 10000]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"message": "111 000 DA", "line_totals": [11000]},
+        {"message": "14400 DA", "line_totals": [11000]},
+        {"message": "1100 DA", "line_totals": [11000]},
+        {"message": "11000 DA", "line_totals": [11000, 1]},
+        {"message": "11000 DA", "line_totals": [0]},
+        {"message": "prix sur demande"},
+    ],
+)
+async def test_bad_approval_is_refused_before_anything_changes(client, session, monkeypatch, body):
+    headers, _, quote = await _pending_quote(client, session, [_LINE])
+    sent = _mute_whatsapp(monkeypatch)
+
+    response = await client.post(f"/api/v1/quotes/{quote.id}/approve", json=body, headers=headers)
+
+    assert response.status_code == 422
+    assert sent == []
+    await session.refresh(quote)
+    assert quote.status == QuoteStatus.pending
+    assert quote.lines[0]["total"] == 14400
+
+
+@pytest.mark.parametrize(
+    "amount", ["11000", "11 000", "11\u00a0000", "11\u202f000", "11.000", "11,000"]
+)
+async def test_total_is_read_with_any_thousands_separator(client, session, monkeypatch, amount):
+    headers, _, quote = await _pending_quote(client, session, [_LINE])
+    _mute_whatsapp(monkeypatch)
+
+    response = await client.post(
+        f"/api/v1/quotes/{quote.id}/approve",
+        json={"message": f"500 pièces: {amount} DA.", "line_totals": [11000]},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["subtotal"] == 11000
+
+
+async def test_held_reply_without_price_can_be_approved(client, session, monkeypatch):
+    headers, _, quote = await _pending_quote(client, session, [])
+    sent = _mute_whatsapp(monkeypatch)
+
+    response = await client.post(
+        f"/api/v1/quotes/{quote.id}/approve", json={"message": "oui, demain"}, headers=headers
+    )
+
+    assert response.status_code == 200
+    assert response.json()["subtotal"] is None
+    assert sent == ["oui, demain"]

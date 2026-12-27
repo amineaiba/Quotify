@@ -1,0 +1,163 @@
+<!doctype html>
+<!-- The stage of the README demo: the client's phone, and beside it the agent at work or the real dashboard. -->
+<html lang="fr">
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="/src/index.css" />
+  <style>
+    body { width: 800px; height: 700px; padding: 0 20px; background: #2340c7; font-size: 17px; line-height: 1.4; overflow: hidden; }
+    #caption { height: 68px; display: flex; align-items: center; color: #fff; font-size: 28px; font-weight: 600; }
+    .stage { display: grid; grid-template: 30px 582px / 290px 452px; column-gap: 18px; }
+    .stage > h2 { color: #fff; font-size: 17px; font-weight: 500; }
+
+    #phone { display: flex; flex-direction: column; border: 7px solid var(--ink); border-radius: 32px; background: var(--surface-3); overflow: hidden; }
+    #phone header { padding: 13px 16px; background: var(--ink); color: #fff; font-weight: 600; }
+    #chat { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding: 12px; transition: translate 0.3s ease-in, opacity 0.3s; }
+    #chat.away { translate: -60px 0; opacity: 0; }
+    #chat p { max-width: 92%; padding: 9px 13px; border-radius: 4px 16px 16px; white-space: pre-line; background: #fff; animation: arrive 0.25s ease-out; }
+    #chat .client { align-self: flex-end; background: var(--copy-blue); border-radius: 16px 16px 4px; }
+    #phone footer { display: flex; align-items: flex-end; gap: 8px; padding: 10px; background: #fff; }
+    #draft { flex: 1; min-height: 44px; padding: 9px 13px; border-radius: 16px; background: var(--surface-3); }
+    #send { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--ink); }
+    @keyframes arrive { from { opacity: 0; translate: 0 10px; } }
+
+    #side { position: relative; z-index: 1; }
+    #side > * { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 16px; background: var(--bg); transition: opacity 0.35s; }
+    #side[data-show="agent"] iframe, #side[data-show="dashboard"] #agent { opacity: 0; }
+    #agent { display: flex; flex-direction: column; padding: 18px 20px; }
+    #heard { min-height: 82px; align-self: flex-start; font-size: 21px; line-height: 1.6; }
+    #heard span { animation: arrive 0.25s ease-out; display: inline-block; }
+    mark { padding: 2px 5px; border-radius: 4px; color: inherit; background: linear-gradient(var(--paint), var(--paint)) no-repeat 0 / 100% 100%; animation: paint 0.35s ease-out; }
+    @keyframes paint { from { background-size: 0 100%; } }
+    #now { display: flex; align-items: center; gap: 10px; height: 56px; color: var(--accent); font-size: 21px; font-weight: 600; }
+    #now b { font: inherit; animation: arrive 0.2s ease-out; }
+    #now i { width: 12px; height: 12px; border-radius: 50%; background: currentColor; }
+
+    .slip { margin-top: 4px; }
+    .slip-stub { padding: 11px 20px 14px; background: var(--copy-yellow); font-weight: 600; transition: background 0.3s; }
+    .pages { display: grid; }
+    .pages > * { grid-area: 1 / 1; }
+    .copy, .copy * { animation: none !important; }
+    .copy { background: var(--copy-pink); }
+    .slip-page { min-height: 262px; padding: 6px 20px 14px; }
+    .slip-page.torn { --dir: -1; transform-origin: top right; }
+    .line { display: flex; align-items: center; justify-content: space-between; min-height: 78px; border-bottom: 1px solid var(--line); }
+    .line > div { padding-inline-start: 12px; border-inline-start: 6px solid var(--paint); animation: write 0.4s ease-out; }
+    .line strong { display: block; font-size: 19px; font-weight: 500; }
+    .line small { font-size: 17px; color: var(--ink-3); }
+    .line output, .total output { font-weight: 600; font-variant-numeric: tabular-nums; animation: write 0.35s ease-out; }
+    .line output { font-size: 22px; }
+    .line output.missing { padding: 5px 12px; border: 2px dashed var(--alert); border-radius: 8px; color: var(--alert); font-size: 18px; }
+    .total { display: flex; align-items: flex-end; justify-content: space-between; margin-top: auto; }
+    .total output { font-size: 36px; line-height: 1.2; }
+    @keyframes write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+
+    #owner { display: flex; justify-content: space-between; margin-top: auto; padding: 11px 16px; border-radius: 10px; background: var(--surface-2); transition: background 0.3s, color 0.3s; }
+    #owner.free { background: var(--ink); color: #fff; }
+    #owner b { font-weight: 600; }
+
+    #tap { position: fixed; z-index: 2; left: 260px; top: 560px; opacity: 0; width: 40px; height: 40px; margin: -20px; border-radius: 50%; border: 3px solid #fff; background: rgb(24 33 63 / 0.45); box-shadow: 0 2px 8px rgb(24 33 63 / 0.5); pointer-events: none; transition: left 0.35s ease-in-out, top 0.35s ease-in-out, opacity 0.2s, scale 0.14s; }
+    #tap.on { opacity: 1; }
+    #tap.down { scale: 0.65; background: rgb(24 33 63 / 0.8); }
+  </style>
+  <div id="caption"></div>
+  <div class="stage">
+    <h2>Client's phone</h2>
+    <h2 id="label">Quotify's AI agent</h2>
+    <section id="phone">
+      <header>Imprimerie El Baraka</header>
+      <div id="chat"></div>
+      <footer>
+        <div id="draft"></div>
+        <button id="send" aria-label="Envoyer">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><path d="M12 20V5M5 12l7-7 7 7" /></svg>
+        </button>
+      </footer>
+    </section>
+    <div id="side" data-show="agent">
+      <iframe src="/orders"></iframe>
+      <section id="agent">
+        <div id="heard"></div>
+        <div id="now"></div>
+        <div class="slip">
+          <div id="stub" class="slip-stub">Quote</div>
+          <div class="pages"><div class="slip-page">
+            <div id="lines"></div>
+            <div class="total"><span>Total</span><span id="total"></span></div>
+          </div></div>
+        </div>
+        <div id="owner"><span>Owner</span><b>Nothing to do</b></div>
+      </section>
+    </div>
+  </div>
+  <div id="tap"></div>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const add = (parent, tag, text = "", className = "") => {
+      const el = parent.appendChild(document.createElement(tag));
+      Object.assign(el, { textContent: text, className });
+      return el;
+    };
+    const money = (value) => `${String(value).replace(/\B(?=(\d{3})+$)/g, "\u00a0")}\u00a0DA`;
+    const PAINTS = ["var(--copy-yellow)", "var(--copy-pink)"];
+    const lines = new Map();
+
+    /** What demo.mjs can do on this page. The agent's part is drawn only from recorded steps. */
+    window.stage = {
+      put: (id, text) => ($(id).textContent = text),
+      show(side, label) {
+        $("side").dataset.show = side;
+        $("label").textContent = label;
+      },
+      bubble: ({ sender, content }) => add($("chat"), "p", content, sender),
+      hear(text) {
+        $("heard").replaceChildren();
+        add($("heard"), "span", text);
+      },
+      now(text) {
+        $("now").replaceChildren(document.createElement("i"));
+        add($("now"), "b", text);
+      },
+      /** Marks the client's words in the color of the line they belong to. */
+      mark(words, name) {
+        const text = [...$("heard").firstChild.childNodes].find((n) => n.nodeType === 3 && n.data.includes(words));
+        if (!text) return;
+        const range = document.createRange();
+        range.setStart(text, text.data.indexOf(words));
+        range.setEnd(text, range.startOffset + words.length);
+        const mark = document.createElement("mark");
+        mark.style.setProperty("--paint", lines.get(name).paint);
+        range.surroundContents(mark);
+      },
+      line(name) {
+        const row = add($("lines"), "div", "", "line");
+        const paint = PAINTS[lines.size];
+        row.style.setProperty("--paint", paint);
+        const about = add(row, "div");
+        add(about, "strong", name);
+        lines.set(name, { row, paint, small: add(about, "small", "in the price list") });
+      },
+      price(name, { quantity, unit_price, total }) {
+        const { row, small } = lines.get(name);
+        small.textContent = `${quantity} × ${money(unit_price)}`;
+        row.querySelector("output")?.remove();
+        add(row, "output", money(total));
+      },
+      missing: (name) => add(lines.get(name).row, "output", "How many?", "missing"),
+      total(value) {
+        $("total").replaceChildren();
+        add($("total"), "output", money(value));
+      },
+      /** The page goes to the client, its carbon copy stays in the book. */
+      tear() {
+        const page = document.querySelector(".slip-page");
+        const copy = page.cloneNode(true);
+        copy.classList.add("copy");
+        page.before(copy);
+        page.classList.add("torn");
+        $("stub").textContent = "Quote sent";
+        $("stub").style.background = "var(--copy-blue)";
+        $("owner").classList.add("free");
+      },
+    };
+  </script>
+</html>

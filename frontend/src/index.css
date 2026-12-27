@@ -1,46 +1,65 @@
 @import "tailwindcss";
 
-/*
- * Tokens taken from the approved design (Quotify (2).html mockup).
- * Light is default; dark applies via [data-theme="dark"] or system
- * preference when no explicit choice is set.
- */
-:root {
-  --bg: #f1f1ec;
-  --surface: #fbfbf7;
-  --surface-2: #e4e5dd;
-  --surface-3: #f6f6f1;
-  --ink: #141a17;
-  --ink-2: #4b534e;
-  --ink-3: #7f8880;
-  --line: #dbdcd3;
-  --line-strong: #c0c2b7;
-  --accent: oklch(0.44 0.085 166);
-  --accent-deep: oklch(0.34 0.075 166);
-  --accent-on: #f6faf7;
-  --ok: oklch(0.47 0.09 162);
-  --warn: oklch(0.58 0.11 70);
-  --alert: oklch(0.51 0.15 27);
-  --shadow: 0 1px 2px rgba(16, 26, 20, 0.05), 0 10px 28px -18px rgba(16, 26, 20, 0.3);
+@font-face {
+  font-family: "Readex Pro";
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("/fonts/readex-pro-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F,
+    U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: "Readex Pro";
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("/fonts/readex-pro-arabic.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFC;
 }
 
+/* Light: white paper on a cool desk. What the owner can write is in ballpoint blue (accent). */
+:root {
+  color-scheme: light;
+  --bg: #e4eaf3;
+  --surface: #ffffff;
+  --surface-2: #d8e0ed;
+  --surface-3: #f1f4f9;
+  --ink: #18213f;
+  --ink-2: #3e4968;
+  --ink-3: #56617f;
+  --line: #cbd6ea;
+  --line-strong: #97a5c4;
+  --accent: #2340c7;
+  --accent-deep: #1a309b;
+  --accent-on: #ffffff;
+  --alert: #b0203f;
+  --copy-pink: #f5c0cf;
+  --copy-yellow: #f8e08a;
+  --copy-blue: #c9d6fa;
+  --on-copy: #18213f;
+  --shade: rgb(24 33 63 / 0.13);
+}
+
+/* Dark: the page becomes the carbon sheet, the copies keep their color at night. */
 [data-theme="dark"] {
-  --bg: #0e1210;
-  --surface: #161a18;
-  --surface-2: #222824;
-  --surface-3: #1a1f1c;
-  --ink: #ebeee9;
-  --ink-2: #a5ada7;
-  --ink-3: #737b76;
-  --line: #272e2a;
-  --line-strong: #3a423d;
-  --accent: oklch(0.76 0.12 164);
-  --accent-deep: oklch(0.86 0.1 164);
-  --accent-on: #0d1210;
-  --ok: oklch(0.75 0.11 160);
-  --warn: oklch(0.78 0.11 76);
-  --alert: oklch(0.68 0.14 28);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 12px 32px -20px rgba(0, 0, 0, 0.85);
+  color-scheme: dark;
+  --bg: #0e1424;
+  --surface: #202b4b;
+  --surface-2: #2a3659;
+  --surface-3: #151d33;
+  --ink: #ecf0fc;
+  --ink-2: #bac4de;
+  --ink-3: #97a3c4;
+  --line: #35426a;
+  --line-strong: #5f6e9b;
+  --accent: #a3b4ff;
+  --accent-deep: #c3ceff;
+  --accent-on: #111a3a;
+  --alert: #ff9fb3;
+  --copy-pink: #8a4560;
+  --copy-yellow: #7d652a;
+  --copy-blue: #38498c;
+  --on-copy: #fbf6ee;
+  --shade: rgb(0 0 0 / 0.4);
 }
 
 /* Maps the tokens above to Tailwind utilities: bg-bg, text-ink, border-line, etc. */
@@ -57,33 +76,186 @@
   --color-accent: var(--accent);
   --color-accent-deep: var(--accent-deep);
   --color-accent-on: var(--accent-on);
-  --color-ok: var(--ok);
-  --color-warn: var(--warn);
   --color-alert: var(--alert);
+  --color-copy-pink: var(--copy-pink);
+  --color-copy-yellow: var(--copy-yellow);
+  --color-copy-blue: var(--copy-blue);
+  --color-on-copy: var(--on-copy);
 
-  --font-sans: "Public Sans", system-ui, sans-serif;
-  --font-serif: "Newsreader", Georgia, serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-sans: "Readex Pro", system-ui, sans-serif;
+  --shadow-soft: 0 12px 28px -14px var(--shade);
 }
 
-body {
-  background: var(--bg);
-  color: var(--ink);
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  button:not(:disabled, [aria-disabled="true"]):active {
+    opacity: 0.8;
+  }
 }
 
-.font-serif {
-  font-optical-sizing: auto;
+/* A page of the quote book: stub, perforation, page, then the pink and yellow copies behind. */
+@layer components {
+  .slip {
+    --tilt: 0.5deg;
+    position: relative;
+    isolation: isolate;
+    margin-inline-end: 12px;
+    margin-block-end: 14px;
+    filter: drop-shadow(0 1px 1px var(--shade)) drop-shadow(0 14px 18px var(--shade));
+  }
+  [dir="rtl"] .slip {
+    --tilt: -0.5deg;
+  }
+  .slip::before,
+  .slip::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-block: 6px -6px;
+    inset-inline: 3px -6px;
+    border-radius: 3px;
+    background: var(--copy-pink);
+    rotate: var(--tilt);
+  }
+  .slip::after {
+    z-index: -2;
+    inset-block: 12px -12px;
+    inset-inline: 12px -11px;
+    background: var(--copy-yellow);
+    rotate: calc(var(--tilt) * 2.2);
+  }
+  .slip-stub,
+  .slip-page {
+    --holes: radial-gradient(circle at 50% var(--edge), #0000 3px, #000 3.5px);
+    mask: var(--holes) 50% 0 / 13px 100% round;
+  }
+  .slip-stub {
+    --edge: 100%;
+    border-radius: 4px 4px 0 0;
+  }
+  .slip-page {
+    --edge: 0%;
+    border-radius: 0 0 3px 3px;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    transform-origin: top left;
+  }
+  [dir="rtl"] .slip-page {
+    transform-origin: top right;
+  }
+  /* Empty lines of the page, seen when the slip is taller than its content. */
+  .slip-rules {
+    flex: 1;
+    background: repeating-linear-gradient(#0000 0 64px, var(--line) 64px 65px);
+  }
+  /* A short message: a strip torn from the book, its stub in the color of the result. */
+  .toasts {
+    --bars: 0rem;
+    position: fixed;
+    z-index: 20;
+    inset-inline: 1rem;
+    bottom: calc(var(--bars) + 0.75rem + env(safe-area-inset-bottom));
+    display: grid;
+    justify-items: center;
+    pointer-events: none;
+  }
+  .toast {
+    display: flex;
+    align-items: center;
+    max-width: min(28rem, 100%);
+    min-height: 3.25rem;
+    border-radius: 4px;
+    background: var(--surface);
+    filter: drop-shadow(0 0 1px var(--line-strong)) drop-shadow(0 8px 16px var(--shade));
+    pointer-events: auto;
+  }
+  .toast-stub {
+    --edge: 100%;
+    display: grid;
+    place-items: center;
+    align-self: stretch;
+    flex-shrink: 0;
+    width: 2.75rem;
+    border-start-start-radius: 4px;
+    border-end-start-radius: 4px;
+    mask: radial-gradient(circle at var(--edge) 50%, #0000 3px, #000 3.5px) 0 50% / 100% 13px round;
+  }
+  [dir="rtl"] .toast-stub {
+    --edge: 0%;
+  }
+  /* It clears the message box of a chat. On phones also the bottom bar, and the Review buttons with their hint above them. */
+  :root:has([data-bar="chat"]) .toasts {
+    --bars: 8.5rem;
+  }
+  @media (width < 64rem) {
+    :root:has([data-bar="nav"]) .toasts {
+      --bars: 4rem;
+    }
+    :root:has([data-bar="actions"]) .toasts {
+      --bars: 8.5rem;
+    }
+    :root:has([data-bar="actions"] p:not(:empty)) .toasts {
+      --bars: 11.5rem;
+    }
+    :root:has([data-open="true"] [data-bar="chat"]) .toasts {
+      --bars: 12.5rem;
+    }
+  }
+
+  /* Sent: the page tears off the stub, the copies stay in the book. */
+  .slip-page.torn {
+    visibility: hidden;
+  }
 }
 
-@keyframes fade-up {
+@media (prefers-reduced-motion: no-preference) {
+  .toast {
+    animation: toast-in 0.22s ease-out;
+  }
+  .slip-page.torn {
+    --dir: 1;
+    animation: tear-off 0.85s cubic-bezier(0.5, 0, 0.75, 0.3) forwards;
+  }
+  [dir="rtl"] .slip-page.torn {
+    --dir: -1;
+  }
+}
+
+@keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(0.5rem);
   }
-  to {
+}
+
+@keyframes tear-off {
+  0% {
+    visibility: visible;
+    transform: none;
+  }
+  35% {
+    transform: translateY(10px) rotate(calc(var(--dir) * 3deg));
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+  75% {
     opacity: 1;
-    transform: translateY(0);
+  }
+  100% {
+    visibility: visible;
+    opacity: 0;
+    transform: translate(calc(var(--dir) * 70%), -45%) rotate(calc(var(--dir) * 14deg));
   }
 }

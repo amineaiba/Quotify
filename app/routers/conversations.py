@@ -4,15 +4,27 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.users import current_active_business
+from app.core.exceptions import MessageNotSent
 from app.db.session import get_session
 from app.models.business import Business
-from app.schemas.conversation import ConversationDetail, ConversationSummary, QuoteSummary
+from app.models.conversation import Message
+from app.schemas.conversation import (
+    ConversationDetail,
+    ConversationStatus,
+    ConversationSummary,
+    ConversationUpdate,
+    MessageCreate,
+    MessageOut,
+    QuoteSummary,
+)
 from app.schemas.pricing import PriceBreakdown
 from app.services.conversation import (
     ConversationSummaryRow,
-    derive_conversation_status,
     get_conversation_thread,
     list_conversations,
+    set_agent_paused,
+    write_to_client,
+    write_until,
 )
 
 router = APIRouter()
@@ -30,30 +42,22 @@ def _to_summary(row: ConversationSummaryRow) -> ConversationSummary:
         channel=row.conversation.channel,
         client=row.client,
         last_message=row.last_message,
-        status=derive_conversation_status(row.latest_quote),
+        status=row.status,
+        agent_paused=row.conversation.agent_paused,
         total=_quote_total(row.latest_quote.lines if row.latest_quote else None),
     )
 
 
-# Filter tabs collapse the 3-way badge into 2 buckets — "needs attention"
-# covers both held and attention, matching the design's two non-"all" tabs.
-_STATUS_FILTERS = {
-    "needs_attention": {"attention", "held"},
-    "auto_sent": {"auto_sent"},
-}
-
-
 @router.get("", response_model=list[ConversationSummary])
 async def list_conversations_endpoint(
-    status_filter: str | None = Query(default=None, alias="status"),
+    status_filter: ConversationStatus | None = Query(default=None, alias="status"),
     business: Business = Depends(current_active_business),
     session: AsyncSession = Depends(get_session),
 ) -> list[ConversationSummary]:
     rows = await list_conversations(session, business.id)
     summaries = [_to_summary(row) for row in rows]
-    allowed = _STATUS_FILTERS.get(status_filter) if status_filter else None
-    if allowed is not None:
-        summaries = [s for s in summaries if s.status in allowed]
+    if status_filter is not None:
+        summaries = [s for s in summaries if s.status == status_filter]
     return summaries
 
 
@@ -79,6 +83,41 @@ async def get_conversation_endpoint(
         id=thread.conversation.id,
         channel=thread.conversation.channel,
         client=thread.client,
+        status=thread.status,
+        agent_paused=thread.conversation.agent_paused,
+        write_until=write_until(thread.messages),
         messages=thread.messages,
         latest_quote=latest_quote,
     )
+
+
+@router.patch("/{conversation_id}", response_model=ConversationDetail)
+async def update_conversation_endpoint(
+    conversation_id: uuid.UUID,
+    body: ConversationUpdate,
+    business: Business = Depends(current_active_business),
+    session: AsyncSession = Depends(get_session),
+) -> ConversationDetail:
+    """Pauses or resumes the agent for this client."""
+    await set_agent_paused(session, business.id, conversation_id, body.agent_paused)
+    return await get_conversation_endpoint(conversation_id, business, session)
+
+
+@router.post("/{conversation_id}/messages", response_model=MessageOut)
+async def write_message_endpoint(
+    conversation_id: uuid.UUID,
+    body: MessageCreate,
+    business: Business = Depends(current_active_business),
+    session: AsyncSession = Depends(get_session),
+) -> Message:
+    try:
+        message = await write_to_client(session, business, conversation_id, body.id, body.content)
+    except MessageNotSent as exc:
+        by_whatsapp = exc.code in ("not_sent", "maybe_sent")
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY if by_whatsapp else status.HTTP_409_CONFLICT,
+            detail=exc.code,
+        ) from exc
+    if message is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    return message

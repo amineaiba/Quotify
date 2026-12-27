@@ -1,15 +1,13 @@
 import uuid
 
 from app.models.conversation import Channel, Sender
-from app.models.quote import Quote, QuoteStatus
+from app.models.quote import QuoteStatus
 from app.schemas.pricing import PriceBreakdown
 from app.services.conversation import (
-    derive_conversation_status,
     get_conversation_by_id,
     get_conversation_for_business,
     get_conversation_history,
     get_conversation_thread,
-    get_latest_quote,
     get_or_create_client,
     get_or_create_conversation,
     list_conversations,
@@ -110,37 +108,6 @@ async def test_get_conversation_for_business_scopes_to_owner(session):
 
     assert await get_conversation_for_business(session, owner.id, conversation.id) is not None
     assert await get_conversation_for_business(session, stranger.id, conversation.id) is None
-
-
-async def test_get_latest_quote_returns_most_recent(session):
-    business = await make_business(session)
-    client = await get_or_create_client(session, business.id, "+213555000000")
-    conversation = await get_or_create_conversation(
-        session, business.id, client.id, Channel.whatsapp
-    )
-    assert await get_latest_quote(session, conversation.id) is None
-
-    await save_quote(session, conversation.id, "first draft", 80, [], QuoteStatus.pending)
-    second = await save_quote(
-        session, conversation.id, "second draft", 90, [_LINE], QuoteStatus.auto_sent
-    )
-
-    latest = await get_latest_quote(session, conversation.id)
-    assert latest.id == second.id
-
-
-def test_derive_conversation_status_maps_quote_to_badge():
-    line_dump = [_LINE.model_dump(mode="json")]
-
-    def quote(status, lines):
-        return Quote(conversation_id=uuid.uuid4(), draft_message="x", status=status, lines=lines)
-
-    assert derive_conversation_status(None) == "attention"
-    assert derive_conversation_status(quote(QuoteStatus.pending, None)) == "attention"
-    assert derive_conversation_status(quote(QuoteStatus.pending, [])) == "attention"
-    assert derive_conversation_status(quote(QuoteStatus.auto_sent, line_dump)) == "auto_sent"
-    assert derive_conversation_status(quote(QuoteStatus.pending, line_dump)) == "held"
-    assert derive_conversation_status(quote(QuoteStatus.approved, line_dump)) == "held"
 
 
 async def test_list_conversations_scoped_and_ordered(session):

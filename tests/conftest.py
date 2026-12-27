@@ -1,5 +1,7 @@
+import os
+import re
 import uuid
-from dataclasses import dataclass, field
+from types import SimpleNamespace
 
 import pytest_asyncio
 from google.genai import types
@@ -27,7 +29,11 @@ from app.models.refresh_token import RefreshToken  # noqa: F401 — registers ta
 # Kept as URL objects, not str(url) — that masks the password with "***".
 _app_url = make_url(get_settings().database_url)
 ADMIN_DATABASE_URL = _app_url.set(database="postgres")
-TEST_DATABASE_URL = _app_url.set(database="quotify_test")
+TEST_DB_NAME = os.environ.get("QUOTIFY_TEST_DB", "quotify_test")
+# Tables are dropped after each test: never point this at a real database.
+if not re.fullmatch(r"quotify_test(_[a-z0-9]+)?", TEST_DB_NAME):
+    raise RuntimeError(f"QUOTIFY_TEST_DB must be quotify_test[_suffix], got {TEST_DB_NAME!r}")
+TEST_DATABASE_URL = _app_url.set(database=TEST_DB_NAME)
 
 
 @pytest_asyncio.fixture(scope="session", autouse=True)
@@ -35,10 +41,10 @@ async def _ensure_test_database() -> None:
     admin_engine = create_async_engine(ADMIN_DATABASE_URL, isolation_level="AUTOCOMMIT")
     async with admin_engine.connect() as conn:
         exists = await conn.exec_driver_sql(
-            "SELECT 1 FROM pg_database WHERE datname = 'quotify_test'"
+            f"SELECT 1 FROM pg_database WHERE datname = '{TEST_DB_NAME}'"
         )
         if not exists.first():
-            await conn.exec_driver_sql("CREATE DATABASE quotify_test")
+            await conn.exec_driver_sql(f"CREATE DATABASE {TEST_DB_NAME}")
     await admin_engine.dispose()
 
 
@@ -46,7 +52,7 @@ async def _ensure_test_database() -> None:
 async def _test_db_engine():
     engine = create_async_engine(TEST_DATABASE_URL)
     async with engine.begin() as conn:
-        # Extensions are per-database — quotify_test needs its own.
+        # Extensions are per-database — the test one needs its own.
         await conn.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS vector")
         await conn.run_sync(Base.metadata.create_all)
 
@@ -78,50 +84,9 @@ async def client(session: AsyncSession, _test_db_engine) -> AsyncClient:
     app.dependency_overrides.clear()
 
 
-# --- test doubles for the Gemini client -------------------------------
-# run_agent only ever touches response.candidates[0].content,
-# response.function_calls, and response.text — these fakes provide
-# exactly that, nothing more.
-
-
-@dataclass
-class FakeCall:
-    name: str
-    args: dict
-
-
-@dataclass
-class FakeCandidate:
-    content: object = None
-
-
-@dataclass
-class FakeResponse:
-    function_calls: list
-    text: str = ""
-    candidates: list = field(default_factory=lambda: [FakeCandidate()])
-
-
-class FakeModels:
-    def __init__(self, responses):
-        self._responses = iter(responses)
-
-    def generate_content(self, **kwargs):
-        return next(self._responses)
-
-
-class FakeClient:
-    def __init__(self, responses):
-        self.models = FakeModels(responses)
-
-
 # --- test doubles for the LangGraph agent (app/agent/graph.py) ------------
-# call_model only reads response.candidates[0].content, and run_tools/
-# has_tool_calls read function calls out of content.parts (see
-# app.agent.graph._function_calls) — so these doubles build real
-# google.genai Content/Part objects, unlike FakeResponse above which
-# leaves content as None and exposes function_calls as a flat list
-# instead (matching the hand-written loop.py's reads).
+# call_model reads response.candidates[0].content, and run_tools/has_tool_calls
+# read function calls out of content.parts, so these build real google.genai objects.
 
 
 def graph_tool_call_content(name: str, args: dict) -> types.Content:
@@ -141,7 +106,7 @@ class _GraphFakeCandidate:
 
 
 class _GraphFakeResponse:
-    def __init__(self, content: types.Content) -> None:
+    def __init__(self, content: types.Content | None) -> None:
         self.candidates = [_GraphFakeCandidate(content)]
 
 
@@ -149,13 +114,13 @@ class _GraphFakeModels:
     def __init__(self, responses: list[types.Content]) -> None:
         self._responses = iter(responses)
 
-    def generate_content(self, **kwargs):
+    async def generate_content(self, **kwargs):
         return _GraphFakeResponse(next(self._responses))
 
 
 class GraphFakeClient:
     def __init__(self, responses: list[types.Content]) -> None:
-        self.models = _GraphFakeModels(responses)
+        self.aio = SimpleNamespace(models=_GraphFakeModels(responses))
 
 
 async def make_business(session: AsyncSession, **overrides) -> Business:

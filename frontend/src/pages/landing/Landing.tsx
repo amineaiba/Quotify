@@ -1,20 +1,24 @@
-import type { Theme } from "../../lib/useTheme";
-import { ClosingCta } from "./ClosingCta";
+import { useState } from "react";
+import { Closing } from "./Closing";
+import type { BusinessId } from "./examples";
+import { HeldReply } from "./HeldReply";
 import { Hero } from "./Hero";
-import { HowItWorks } from "./HowItWorks";
-import { LandingFooter } from "./LandingFooter";
-import { LandingHeader } from "./LandingHeader";
+import "./landing.css";
+import { LandingHeader, type ThemeProps } from "./LandingHeader";
+import { PriceList } from "./PriceList";
 
-export function Landing({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () => void }) {
+export function Landing(props: ThemeProps) {
+  const [business, setBusiness] = useState<BusinessId>("print");
+
   return (
-    <div className="flex min-h-screen flex-col bg-bg text-ink">
-      <LandingHeader theme={theme} onToggleTheme={onToggleTheme} />
-      <main className="flex flex-1 flex-col">
-        <Hero />
-        <HowItWorks />
-        <ClosingCta />
+    <>
+      <LandingHeader {...props} />
+      <main>
+        <Hero business={business} onBusinessChange={setBusiness} />
+        <PriceList business={business} />
+        <HeldReply />
+        <Closing />
       </main>
-      <LandingFooter />
-    </div>
+    </>
   );
 }

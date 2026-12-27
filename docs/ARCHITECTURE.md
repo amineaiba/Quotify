@@ -8,7 +8,8 @@ phase ships — this file describes what's built, not what's planned (see
 ## Stack
 
 FastAPI + PostgreSQL + pgvector. Gemini (`google-genai`, free tier) for
-embeddings and function calling. SQLAlchemy + Alembic for the DB layer.
+embeddings and function calling, through its async client, so a slow answer does
+not block other requests. SQLAlchemy + Alembic for the DB layer.
 LangGraph for the agent loop. Redis for the guardrails rate limiter —
 fails open (rate limiting stops, replies still send) if unreachable.
 
@@ -23,10 +24,11 @@ Layer folders under `app/`: `models/`, `schemas/`, `services/`, `routers/`.
 One file per feature, same name in every layer — e.g. `models/catalog.py`,
 `schemas/catalog.py`, `services/catalog.py`, `routers/catalog.py`. Imports
 flow one way: `routers` → `services` → `models`.
+`services/catalog_csv.py` is the catalog as a CSV file (export, import preview, import), under `routers/catalog.py`.
 
 `app/llm/` is a package, not a layer — the only place a Gemini client gets
-created. `app/agent/` is the same: `graph.py` (active, LangGraph),
-`tools.py`, `prompts/`. `loop.py` is the frozen hand-written version — see
+created. `app/agent/` is the same: `graph.py` (LangGraph), `tools.py`,
+`prompts/`. The first, hand-written loop is gone — see
 `docs/adr/0001-hand-written-loop-before-langgraph.md`.
 `app/auth/` too: `users.py` (fastapi-users manager, JWT backend),
 `refresh.py` (refresh token create/rotate/revoke).
@@ -41,6 +43,13 @@ Instagram get their own files and paths later without conflict.
 `evals/` sits next to `tests/`, not inside it — evals score retrieval
 quality (`recall@k`) and agent behavior (e.g. `confirm_order` accuracy);
 both cost real API calls, so they run by hand.
+
+`e2e/server.py` and `frontend/e2e/` are the browser check: the real app on a
+fresh `quotify_e2e` database, with Gemini and the WhatsApp send function faked.
+
+The dashboard keeps its texts in one typed dictionary per language
+(`frontend/src/lib/i18n/`). The language, theme and sidebar state stay in the
+browser. Layout uses logical directions, so Arabic needs no second stylesheet.
 
 ## Data model
 
@@ -68,6 +77,8 @@ erDiagram
         bool is_active
         bool is_superuser
         bool is_verified
+        bool agent_enabled
+        string agent_mode "ask_always | careful | balanced"
         datetime created_at
     }
     CLIENT {
@@ -91,6 +102,9 @@ erDiagram
         uuid client_id FK
         string channel
         datetime created_at
+        datetime last_message_at "nullable — sorts the inbox"
+        datetime agent_paused_at "nullable — set while the agent is paused"
+        datetime agent_resumed_at "nullable — older client messages get no reply"
     }
     MESSAGE {
         uuid id PK
@@ -120,8 +134,8 @@ erDiagram
         string final_message "nullable — set when staff approves (the text that was sent)"
         int confidence "nullable — agent's self-reported 0-100 score"
         string status "pending | approved | rejected | auto_sent"
-        string hold_reason "nullable — low_confidence | rate_limited"
-        json lines "nullable — price breakdown, if any"
+        string hold_reason "nullable — low_confidence | rate_limited | ask_always | price_mismatch | asks_owner"
+        json lines "nullable — price breakdown, with the totals the owner sent"
         datetime created_at
         datetime reviewed_at "nullable — set on approve or reject"
     }
@@ -130,14 +144,23 @@ erDiagram
         uuid business_id FK
         uuid conversation_id FK
         uuid quote_id FK "unique — one order per quote"
-        string status "confirmed | cancelled"
+        string status "confirmed | done | cancelled"
         datetime created_at
     }
 ```
 
 `(business_id, client_id, channel)` is unique on `CONVERSATION` — one
-conversation per client per channel; no separate "closed" state yet. One
-`QUOTE` row is written per agent reply, whether it auto-sent or was held.
+conversation per client per channel; no separate "closed" state yet.
+
+A **quote** is a reply with a price. The `quotes` table also keeps held replies
+without a price, so the owner can review them. An automatic reply without a
+price is saved only as a `MESSAGE`. `GET /api/v1/quotes` returns priced rows
+only, except `?status=pending`, which returns every held reply, each with the
+client's message before it.
+
+A conversation's status is not stored. It is `held` when a reply waits,
+`quoted` when a priced quote was sent, else `open`.
+
 `ORDER.quote_id` is unique and never duplicates the quote's price
 lines — it just points at the quote that got confirmed, which already
 freezes the price at confirmation time.
@@ -162,11 +185,12 @@ sequenceDiagram
         L->>G: generate_content(history)
         G-->>L: text or function_call(s)
         L->>T: dispatch(name, args, conversation_id)
-        T->>DB: search_catalog / calc_price / confirm_order
+        T->>DB: search_catalog / calc_price / confirm_order / ask_owner
         DB-->>T: rows / tiers / order
         T-->>L: result (or caught domain error)
     end
-    L-->>R: AgentReply(status, message, lines)
+    Note over L: amounts differ from the prices — ask the model once to repair
+    L-->>R: AgentReply(status, message, lines, price_mismatch, asks_owner)
     alt conversation_id given
         R->>DB: save agent reply
     end
@@ -177,20 +201,56 @@ sequenceDiagram
 string — it doesn't know or care whether that history came from one
 throwaway message or a saved conversation. Building that history is the
 caller's job: `messages_to_history` (`app/agent/graph.py`) converts saved
-`Message` rows into Gemini's format (`client`/`staff` → `"user"`,
-`agent` → `"model"`). Without a `conversation_id`, the endpoint behaves as
+`Message` rows into Gemini's format (`client` → `"user"`,
+`agent`/`staff` → `"model"`). Without a `conversation_id`, the endpoint behaves as
 before — one message in, one reply out, nothing saved.
 `ItemNotFound` and `BelowMinimumQuantity` are caught inside `dispatch` and
 fed back to Gemini as text instead of crashing the loop.
 
 A third tool, `confirm_order`, turns a client's confirmation into a real
-`Order` row: it looks up the conversation's latest `auto_sent` quote —
+`Order` row: it looks up the priced quote the client received last (`auto_sent`
+or `approved`) —
 using the `conversation_id` now threaded through `run_agent` →
 `dispatch` — and creates an `Order` pointing at it. No `quote_id`
 argument, so it always targets the *latest* quote; confirming an older
 one after a newer quote exists isn't handled yet (known gap, see
-`CLAUDE.local.md`). `GET /api/v1/orders` and `GET /api/v1/orders/{id}`
+`CLAUDE.local.md`). If the quote before it was not ordered and has items that
+the latest one lacks, "ok" is not clear: no order is created, and the agent is
+told to give one total and ask again. `GET /api/v1/orders` and `GET /api/v1/orders/{id}`
 read them back, same business-scoped pattern as `conversations.py`.
+
+`PATCH /api/v1/orders/{id}` takes `{status, from_status}`. A confirmed order can
+become `done` or `cancelled`, and both can go back to `confirmed`. One `UPDATE`
+changes the row only if it still has `from_status`, else `409`, so two writers
+cannot both win. Nothing is sent to the client. A cancelled order still counts
+for its quote: a new "ok" for the same quote creates no second order.
+
+### Prices in a reply
+
+`calc_price` results live for one run only, so a total with items from earlier
+messages needs them priced again. The prompt asks for it, and `prices_match`
+(`services/quotes.py`) checks it. It reads every amount written with a currency,
+or right after "total":
+
+- **Reply with price lines**: it must state the sum of the lines, and no amount
+  other than the sum, a line total or a unit price.
+- **Priced, but the text gives no price** (only a question): the lines are dropped,
+  and it is a normal reply.
+- **Reply without lines**: it may only repeat the last quote sent, with its total.
+- **Same item priced twice in a run**: the last price wins. If the text still
+  gives the other one, the check fails.
+
+When the check fails, the model gets one more try in the same run. If the reply
+is still wrong, it is held with `price_mismatch`.
+
+`ask_owner` is a tool that does nothing by itself. The model calls it for a
+discount, a delivery or any rule that is not in the catalog. The call is the
+signal: the reply is held with `asks_owner`, at any confidence.
+
+Gemini can split one answer over several parts, so the text of all parts is
+joined, without its thoughts. An answer with no text, or with a missing or broken
+confidence line (a cut answer), has no confidence, so it is held. The same goes for
+a garbled one: letters that are neither Latin nor Arabic, or a leaked `_thought`.
 
 ## Request flow — WhatsApp webhook
 
@@ -212,9 +272,10 @@ sequenceDiagram
     R->>DB: get_or_create client/conversation, save inbound message (commit)
     R-->>Meta: 200
     R->>BG: schedule reply (own DB session)
+    Note over BG: agent off, or paused here — stop, the message is only saved
     BG->>DB: load full conversation history
     BG->>L: run_agent(session, history, conversation_id)
-    L-->>BG: AgentReply (message, confidence)
+    L-->>BG: AgentReply (message, lines, confidence, price_mismatch, asks_owner)
     BG->>RL: is_rate_limited(conversation_id)
     RL->>Redis: INCR / EXPIRE
     alt Redis unreachable
@@ -224,11 +285,13 @@ sequenceDiagram
         Redis-->>RL: count
         RL-->>BG: bool
     end
-    BG->>DB: save_quote (status: auto_sent, or pending + hold_reason)
-    alt auto_sent (rate limit ok, confidence ≥ threshold)
+    BG->>DB: lock the conversation, read the pause again
+    Note over BG: paused meanwhile — drop the reply and its order
+    BG->>DB: save_quote if held or priced (auto_sent, or pending + hold_reason)
+    alt auto_sent (prices match, no question for the owner, rate limit ok, mode is not ask_always, confidence ≥ threshold)
         BG->>DB: save agent reply as Message
         BG->>W: send_message(...) (retried on network, 429, 5xx)
-    else pending (rate limited, or low/missing confidence)
+    else pending (price_mismatch, asks_owner, rate limited, ask_always, or low/missing confidence)
         Note over BG: nothing sent — held in the review queue
     end
 ```
@@ -241,9 +304,63 @@ retried — see `docs/specs/2026-09-02-whatsapp-webhook-design.md` for the
 accepted gap and why. A failed send is retried up to 3 times inside
 `send_message`, then logged with the quote id.
 
-The rate limit and confidence check are the guardrails. Every reply
-writes a `Quote` row, whether it sent or was held. Held quotes show in the
-dashboard review queue: `GET /api/v1/quotes` lists them, and
-`POST /api/v1/quotes/{id}/approve` or `/reject` settles one (approve sends the
-staff-edited reply to the client). Both agent and catalog-search dev endpoints need login
-and use the caller's business.
+The price check, `ask_owner`, the rate limit, the agent mode and the confidence
+score are the guardrails.
+`balanced` uses `confidence_threshold` (70), `careful` uses 90, and `ask_always`
+holds everything.
+
+## Request flow — owner approves a held reply
+
+```mermaid
+sequenceDiagram
+    participant D as Dashboard
+    participant R as routers/quotes.py
+    participant DB as Postgres
+    participant W as whatsapp/client.py
+
+    D->>R: POST /api/v1/quotes/{id}/approve {message, line_totals?}
+    alt not pending
+        R-->>D: 409
+    else wrong number of totals, or priced and the message has another total
+        R-->>D: 422
+    else
+        R->>DB: save new line totals, final_message, status approved
+        R->>DB: save the reply as Message
+        R->>W: send_message
+        R-->>D: 200
+    end
+```
+
+`POST /api/v1/quotes/{id}/reject` closes a held reply and sends nothing.
+
+## Request flow — owner writes to a client
+
+`POST /api/v1/conversations/{id}/messages` takes `{id, content}`. The browser
+makes the `id`. In one transaction the API locks the conversation, checks the
+`id`, sends to WhatsApp, then commits the message together with the pause.
+
+- **Same id twice**: the second request waits for the lock, finds the stored
+  message and returns it. Nothing is sent again.
+- **`409`**: `outside_24_hours` (24 hours after the client's last message),
+  `no_whatsapp_number`, or `message_id_taken`.
+- **`502 not_sent`**: WhatsApp refused it or was not reached. Nothing is stored.
+- **`502 maybe_sent`**: no clear answer (timeout or a `5xx`). The message is not
+  stored, but the agent is paused, because the client may be reading it. There is
+  one attempt only: WhatsApp has no key against duplicates, so the owner decides.
+
+"Sent" means WhatsApp accepted the message. Delivery reports are not read yet.
+
+`PATCH /api/v1/conversations/{id}` takes `{agent_paused}`. The background reply
+checks the pause when it starts, and again under the same lock before it saves.
+So a pause made during the AI call always wins, also if the owner resumed since:
+a client message older than `agent_resumed_at` gets no reply. `confirm_order`
+does not commit, so a dropped reply drops its order too. If the reply fails for
+another reason, the order is kept.
+
+## Settings and home
+
+The settings page reads and writes the business with
+`GET`/`PATCH /api/v1/auth/users/me` (name, `agent_enabled`, `agent_mode`).
+`GET /api/v1/summary` gives the home page the held count, and the quotes sent
+and orders confirmed today (Algiers day), without the cancelled ones.
+The open dashboard polls `GET /api/v1/summary/changes` every 4 seconds and fetches again only what changed.

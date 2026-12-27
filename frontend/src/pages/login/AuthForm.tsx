@@ -1,101 +1,94 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { Button } from "../../components/Button";
-import { ApiError } from "../../lib/api";
+import { useToast } from "../../components/Toast";
 import { useAuth } from "../../lib/AuthContext";
-import { AUTH_ERROR_MESSAGES } from "../../lib/auth";
+import { useI18n } from "../../lib/i18n/I18nContext";
 import { inputClass } from "../../lib/styles";
 
 export function AuthForm() {
+  const { t, errorText } = useI18n();
   const [isSignup, setIsSignup] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const { login, register } = useAuth();
-  const navigate = useNavigate();
+  const toast = useToast();
 
   const mutation = useMutation({
     mutationFn: () => (isSignup ? register({ name, email, password }) : login(email, password)),
-    onSuccess: () => navigate("/catalog"),
+    onSuccess: () => toast({ text: isSignup ? t.auth.signedUp(name) : t.auth.signedIn }),
   });
-
-  const errorMessage =
-    mutation.error instanceof ApiError
-      ? (AUTH_ERROR_MESSAGES[mutation.error.detail] ?? mutation.error.detail)
-      : null;
+  const action = isSignup ? t.auth.signUp : t.auth.signIn;
 
   return (
-    <div className="flex w-full max-w-[396px] flex-col gap-5 rounded-[14px] border border-line bg-surface p-[clamp(22px,5vw,30px)] shadow-[var(--shadow)]">
-      <div className="flex flex-col gap-1.5">
-        <h2 className="font-serif text-2xl font-semibold tracking-tight">
-          {isSignup ? "Create your account" : "Sign in"}
-        </h2>
-        <p className="text-sm leading-relaxed text-ink-2">
-          {isSignup ? "Two minutes, then connect your WhatsApp number." : "Welcome back to Quotify."}
-        </p>
-      </div>
-
+    <div className="mx-auto flex w-full max-w-sm flex-col gap-5 rounded-xl bg-surface p-5 sm:p-7">
+      <h1 className="text-2xl font-semibold">{action}</h1>
       <form
-        className="flex flex-col gap-3.5"
+        className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           mutation.mutate();
         }}
       >
         {isSignup && (
-          <label className="flex flex-col gap-1.5 text-[13px] font-medium text-ink-2">
-            Business name
+          <label className="flex flex-col gap-1.5 font-medium">
+            {t.auth.business}
             <input
-              type="text"
               required
-              placeholder="Ets. Belkacem Carrelage"
+              dir="auto"
+              autoComplete="organization"
+              placeholder={t.auth.businessPlaceholder}
               value={name}
               onChange={(e) => setName(e.target.value)}
               className={inputClass}
             />
           </label>
         )}
-        <label className="flex flex-col gap-1.5 text-[13px] font-medium text-ink-2">
-          Email
+        <label className="flex flex-col gap-1.5 font-medium">
+          {t.auth.email}
           <input
             type="email"
             required
-            placeholder="you@business.dz"
+            dir="ltr"
+            autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className={inputClass}
           />
         </label>
-        <label className="flex flex-col gap-1.5 text-[13px] font-medium text-ink-2">
-          Password
+        <label className="flex flex-col gap-1.5 font-medium">
+          {t.auth.password}
           <input
             type="password"
             required
-            placeholder="••••••••"
+            dir="ltr"
+            autoComplete={isSignup ? "new-password" : "current-password"}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className={inputClass}
           />
         </label>
-
-        {errorMessage && <p className="text-[13px] text-alert">{errorMessage}</p>}
-
-        <Button type="submit" variant="primary" className="w-full" disabled={mutation.isPending}>
-          {mutation.isPending ? "…" : isSignup ? "Create account" : "Sign in"}
+        <p role="alert" className="text-sm font-medium text-alert empty:hidden">
+          {mutation.error && errorText(mutation.error)}
+        </p>
+        <Button type="submit" variant="primary" pending={mutation.isPending && t.common.loading}>
+          {action}
         </Button>
       </form>
-
-      <div className="flex flex-wrap items-baseline justify-between gap-3 border-t border-line pt-3.5 text-[13px] text-ink-3">
-        <span>{isSignup ? "Already have an account?" : "New to Quotify?"}</span>
+      <p className="flex flex-wrap items-center justify-between gap-x-3 border-t border-line pt-2 text-ink-3">
+        {isSignup ? t.auth.haveAccount : t.auth.noAccount}
         <button
           type="button"
-          onClick={() => setIsSignup(!isSignup)}
-          className="rounded font-semibold text-accent underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          onClick={() => {
+            mutation.reset();
+            setIsSignup(!isSignup);
+          }}
+          className="min-h-11 font-semibold text-accent underline"
         >
-          {isSignup ? "Sign in" : "Create an account"}
+          {isSignup ? t.auth.signIn : t.auth.signUp}
         </button>
-      </div>
+      </p>
     </div>
   );
 }

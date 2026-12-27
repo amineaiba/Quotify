@@ -32,7 +32,7 @@ CATALOG = [
 ]
 
 
-async def _seed_business_and_catalog(session: AsyncSession) -> Business:
+async def seed_business_and_catalog(session: AsyncSession, catalog: list[dict]) -> Business:
     business = Business(
         name="Eval Print Shop",
         email=f"eval-multi-{uuid.uuid4()}@example.com",
@@ -44,8 +44,8 @@ async def _seed_business_and_catalog(session: AsyncSession) -> Business:
     session.add(business)
     await session.flush()
 
-    for item in CATALOG:
-        [vector] = embed([item["name"]], "RETRIEVAL_DOCUMENT")
+    vectors = await embed([item["name"] for item in catalog], "RETRIEVAL_DOCUMENT")
+    for item, vector in zip(catalog, vectors, strict=True):
         session.add(
             CatalogItem(
                 business_id=business.id,
@@ -92,7 +92,7 @@ async def run_case(session: AsyncSession, business: Business, case: dict) -> boo
 async def main(verbose: bool) -> None:
     correct = 0
     async with async_session_factory() as session:
-        business = await _seed_business_and_catalog(session)
+        business = await seed_business_and_catalog(session, CATALOG)
         try:
             for i, case in enumerate(CASES):
                 if i > 0:

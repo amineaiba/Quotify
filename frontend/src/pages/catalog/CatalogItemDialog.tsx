@@ -1,178 +1,113 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../components/Button";
 import type { CatalogItem, CatalogItemInput } from "../../lib/catalog";
-import { inputClass } from "../../lib/styles";
+import { useI18n } from "../../lib/i18n/I18nContext";
+import { inputClass, sheetClass } from "../../lib/styles";
+import { useUnsavedGuard } from "../../lib/useUnsavedGuard";
+import { TierFields, type TierRow } from "./TierFields";
 
-type TierRow = { min_qty: string; unit_price: string };
-
-function toTierRows(item: CatalogItem | null): TierRow[] {
-  if (!item || item.tiers.length === 0) return [{ min_qty: "", unit_price: "" }];
-  return [...item.tiers]
-    .sort((a, b) => a.min_qty - b.min_qty)
-    .map((t) => ({ min_qty: String(t.min_qty), unit_price: String(t.unit_price) }));
-}
-
-export function CatalogItemDialog({
-  item,
-  isSaving,
-  errorMessage,
-  onCancel,
-  onSave,
-}: {
-  /** null = creating a new item */
+type DialogProps = {
+  /** `null` creates a new item. */
   item: CatalogItem | null;
   isSaving: boolean;
   errorMessage: string | null;
   onCancel: () => void;
   onSave: (input: CatalogItemInput) => void;
-}) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
+};
+
+function toRows(item: CatalogItem | null): TierRow[] {
+  if (!item?.tiers.length) return [{ min_qty: "1", unit_price: "" }];
+  return [...item.tiers]
+    .sort((a, b) => a.min_qty - b.min_qty)
+    .map((tier) => ({ min_qty: String(tier.min_qty), unit_price: String(tier.unit_price) }));
+}
+
+export function CatalogItemDialog({ item, isSaving, errorMessage, onCancel, onSave }: DialogProps) {
+  const { t } = useI18n();
   const [name, setName] = useState(item?.name ?? "");
   const [unit, setUnit] = useState(item?.unit ?? "");
-  const [tiers, setTiers] = useState<TierRow[]>(toTierRows(item));
-  const [formError, setFormError] = useState<string | null>(null);
+  const [tiers, setTiers] = useState(() => toRows(item));
+  const [sameQty, setSameQty] = useState(false);
+  const values = JSON.stringify([name, unit, tiers]);
+  const [savedValues] = useState(values);
+  const canLeave = useUnsavedGuard(values !== savedValues);
+  const dialog = useRef<HTMLDialogElement>(null);
 
-  // Native <dialog>: open on mount, treat Escape as cancel via onClose below.
-  // No close() in cleanup: StrictMode double-invokes this effect (run,
-  // cleanup, run again) on mount, and dialog.close() fires a real "close"
-  // event that onClose picks up as a user cancel — closing the dialog
-  // before it's ever seen. Guard showModal() itself against a dialog
-  // that's already open, since the double-invoke calls this twice.
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
+  // Closing before the unmount gives the focus back to the button that opened it.
+  useLayoutEffect(() => {
+    const el = dialog.current;
+    el?.showModal();
+    return () => el?.close();
   }, []);
 
-  function updateTier(index: number, field: keyof TierRow, value: string) {
-    setTiers((rows) => rows.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
+  async function leave() {
+    if (!isSaving && (await canLeave())) onCancel();
   }
 
-  function addTier() {
-    setTiers((rows) => [...rows, { min_qty: "", unit_price: "" }]);
-  }
-
-  function removeTier(index: number) {
-    setTiers((rows) => rows.filter((_, i) => i !== index));
-  }
-
-  function handleSubmit(e: FormEvent) {
+  function submit(e: FormEvent) {
     e.preventDefault();
-    setFormError(null);
-
-    const parsedTiers = tiers.map((row) => ({
+    const parsed = tiers.map((row) => ({
       min_qty: Number(row.min_qty),
       unit_price: Number(row.unit_price),
     }));
-
-    const isValidPositiveInt = (n: number) => Number.isInteger(n) && n > 0;
-    if (parsedTiers.some((t) => !isValidPositiveInt(t.min_qty) || !isValidPositiveInt(t.unit_price))) {
-      setFormError("Quantity and price must be whole numbers greater than 0.");
-      return;
-    }
-
-    const seenQty = new Set(parsedTiers.map((t) => t.min_qty));
-    if (seenQty.size !== parsedTiers.length) {
-      setFormError("Each tier needs a different starting quantity.");
-      return;
-    }
-
-    onSave({ name, unit, tiers: parsedTiers });
+    const duplicated = new Set(parsed.map((tier) => tier.min_qty)).size !== parsed.length;
+    setSameQty(duplicated);
+    if (!duplicated) onSave({ name, unit, tiers: parsed });
   }
 
   return (
     <dialog
-      ref={dialogRef}
-      onClose={onCancel}
-      className="w-[min(480px,calc(100vw-32px))] rounded-[14px] border border-line bg-surface p-0 text-ink shadow-[var(--shadow)] backdrop:bg-black/40 backdrop:backdrop-blur-sm"
+      ref={dialog}
+      onCancel={(e) => {
+        e.preventDefault();
+        leave();
+      }}
+      onClose={({ currentTarget: el }) => {
+        // Only when the browser closed it by itself: a second Escape, or "back" on Android.
+        if (el.open || !el.isConnected) return;
+        el.showModal();
+        leave();
+      }}
+      aria-labelledby="item-title"
+      className={sheetClass}
     >
-      <form
-        onSubmit={handleSubmit}
-        className="flex max-h-[85vh] flex-col gap-4 overflow-y-auto p-[clamp(20px,5vw,28px)]"
-      >
-        <h2 className="font-serif text-xl font-semibold tracking-tight">
-          {item ? "Edit item" : "Add item"}
+      <form onSubmit={submit} className="flex flex-col gap-4 p-5 pb-0">
+        <h2 id="item-title" className="text-xl font-semibold">
+          {item ? t.catalog.editTitle : t.catalog.add}
         </h2>
-
-        <label className="flex flex-col gap-1.5 text-[13px] font-medium text-ink-2">
-          Name
+        <label className="flex flex-col gap-1.5 font-medium">
+          {t.catalog.name}
           <input
             required
+            dir="auto"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Faïence 20×20"
+            placeholder={t.catalog.namePlaceholder}
             className={inputClass}
           />
         </label>
-
-        <label className="flex flex-col gap-1.5 text-[13px] font-medium text-ink-2">
-          Unit
+        <label className="flex flex-col gap-1.5 font-medium">
+          {t.catalog.unit}
           <input
             required
+            dir="auto"
             value={unit}
             onChange={(e) => setUnit(e.target.value)}
-            placeholder="m²"
+            placeholder={t.catalog.unitPlaceholder}
             className={inputClass}
           />
         </label>
-
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[13px] font-medium text-ink-2">Quantity tiers</span>
-            <button
-              type="button"
-              onClick={addTier}
-              className="rounded text-[13px] font-semibold text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >
-              + Add tier
-            </button>
+        <TierFields tiers={tiers} onChange={setTiers} />
+        <div className="sticky bottom-0 flex flex-col gap-2 bg-surface pt-1 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          <p role="alert" className="text-sm font-medium text-alert empty:hidden">
+            {sameQty ? t.catalog.sameQty : errorMessage}
+          </p>
+          <div className="flex gap-2">
+            <Button type="submit" variant="primary" className="flex-1" pending={isSaving && t.settings.saving}>
+              {t.catalog.save}
+            </Button>
+            <Button disabled={isSaving} onClick={leave}>{t.catalog.cancel}</Button>
           </div>
-
-          {tiers.map((tier, index) => (
-            <div key={index} className="flex items-center gap-2">
-              <input
-                required
-                type="number"
-                min={1}
-                step={1}
-                value={tier.min_qty}
-                onChange={(e) => updateTier(index, "min_qty", e.target.value)}
-                placeholder="From qty"
-                className={`${inputClass} w-1/2`}
-              />
-              <input
-                required
-                type="number"
-                min={1}
-                step={1}
-                value={tier.unit_price}
-                onChange={(e) => updateTier(index, "unit_price", e.target.value)}
-                placeholder="Price (DA)"
-                className={`${inputClass} w-1/2`}
-              />
-              <button
-                type="button"
-                onClick={() => removeTier(index)}
-                disabled={tiers.length === 1}
-                aria-label="Remove tier"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-3 transition-colors duration-150 hover:bg-surface-2 hover:text-alert disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink-3"
-              >
-                ✕
-              </button>
-            </div>
-          ))}
-        </div>
-
-        {(formError ?? errorMessage) && (
-          <p className="text-[13px] text-alert">{formError ?? errorMessage}</p>
-        )}
-
-        <div className="flex justify-end gap-2 border-t border-line pt-3.5">
-          <Button type="button" variant="secondary" size="sm" onClick={onCancel}>
-            Cancel
-          </Button>
-          <Button type="submit" variant="primary" size="sm" disabled={isSaving}>
-            {isSaving ? "…" : "Save"}
-          </Button>
         </div>
       </form>
     </dialog>

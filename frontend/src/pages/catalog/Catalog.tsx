@@ -1,113 +1,172 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { Button } from "../../components/Button";
-import { ApiError } from "../../lib/api";
-import { useAuth } from "../../lib/AuthContext";
-import { catalogApi, type CatalogItem, type CatalogItemInput } from "../../lib/catalog";
-import type { Theme } from "../../lib/useTheme";
-import { CatalogHeader } from "./CatalogHeader";
+import { Empty, LoadError, Loading } from "../../components/PageState";
+import { Search } from "../../components/Search";
+import { useToast } from "../../components/Toast";
+import { CATALOG_KEY, catalogApi, type CatalogItem, type CatalogItemInput } from "../../lib/catalog";
+import { download } from "../../lib/download";
+import { useI18n } from "../../lib/i18n/I18nContext";
+import { useRowMotion } from "../../lib/motion";
+import { matches } from "../../lib/search";
 import { CatalogItemDialog } from "./CatalogItemDialog";
-import { CatalogTable } from "./CatalogTable";
+import { CatalogRow } from "./CatalogRow";
+import { ImportDialog } from "./ImportDialog";
 
-const CATALOG_QUERY_KEY = ["catalog-items"];
-
-export function Catalog({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () => void }) {
-  const { logout } = useAuth();
-  const navigate = useNavigate();
+export function Catalog() {
+  const { t, errorText } = useI18n();
+  const toast = useToast();
+  const list = useRowMotion();
   const queryClient = useQueryClient();
-  const [editingItem, setEditingItem] = useState<CatalogItem | "new" | null>(null);
+  const [search, setSearch] = useState("");
+  const [editing, setEditing] = useState<CatalogItem | "new" | null>(null);
+  const [marked, setMarked] = useState<CatalogItem | null>(null);
+  const [importing, setImporting] = useState(false);
+  const { data, error, refetch } = useQuery({ queryKey: CATALOG_KEY, queryFn: catalogApi.list });
 
-  const itemsQuery = useQuery({ queryKey: CATALOG_QUERY_KEY, queryFn: catalogApi.list });
-
-  const createMutation = useMutation({
-    mutationFn: (input: CatalogItemInput) => catalogApi.create(input),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CATALOG_QUERY_KEY });
-      setEditingItem(null);
-    },
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: ({ id, input }: { id: string; input: CatalogItemInput }) =>
-      catalogApi.update(id, input),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CATALOG_QUERY_KEY });
-      setEditingItem(null);
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: (id: string) => catalogApi.remove(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: CATALOG_QUERY_KEY }),
-  });
-
-  async function handleLogout() {
-    await logout();
-    navigate("/");
+  /** Shows the item in the list, even if the search would hide it. */
+  async function show(item: CatalogItem) {
+    await queryClient.invalidateQueries({ queryKey: CATALOG_KEY });
+    setSearch((query) => (matches(query, item.name) ? query : ""));
+    setMarked(item);
   }
 
-  function handleDelete(item: CatalogItem) {
-    if (window.confirm(`Delete "${item.name}"? This can't be undone.`)) {
-      deleteMutation.mutate(item.id);
+  async function undoRemove(item: CatalogItem) {
+    const { name, unit, tiers } = item;
+    try {
+      await show(
+        await catalogApi.create({
+          name,
+          unit,
+          tiers: tiers.map(({ min_qty, unit_price }) => ({ min_qty, unit_price })),
+        }),
+      );
+      toast({ text: t.catalog.restored(name) });
+    } catch (error) {
+      toast({
+        tone: "error",
+        text: `${t.catalog.restoreFailed(name)} ${errorText(error)}`,
+        action: { label: t.common.retry, onClick: () => undoRemove(item) },
+      });
     }
   }
 
-  // Clear any error left over from a previous save so a fresh dialog never
-  // shows a stale message from a different item's failed attempt.
-  function openDialog(item: CatalogItem | "new") {
-    createMutation.reset();
-    updateMutation.reset();
-    setEditingItem(item);
+  const save = useMutation({
+    mutationFn: (input: CatalogItemInput) =>
+      editing && editing !== "new"
+        ? catalogApi.update(editing.id, input)
+        : catalogApi.create(input),
+    onSuccess: async (item) => {
+      await show(item);
+      setEditing(null);
+      toast({ text: editing === "new" ? t.catalog.added(item.name) : t.common.itemSaved(item.name) });
+    },
+  });
+
+  const exportFile = useMutation({
+    mutationFn: catalogApi.export,
+    onSuccess: (file) => {
+      download(t.catalog.csv.exportFile, file);
+      toast({ text: t.catalog.csv.exported });
+    },
+    onError: (error) =>
+      toast({
+        tone: "error",
+        text: errorText(error),
+        action: { label: t.common.retry, onClick: (): void => exportFile.mutate() },
+      }),
+  });
+
+  function open(item: CatalogItem | "new") {
+    save.reset();
+    setEditing(item);
   }
 
-  function closeDialog() {
-    setEditingItem(null);
-  }
+  if (error && !data) return <LoadError error={error} onRetry={refetch} />;
+  if (!data) return <Loading />;
 
-  const saveMutation = editingItem === "new" ? createMutation : updateMutation;
-  const saveErrorMessage =
-    saveMutation.error instanceof ApiError ? saveMutation.error.detail : null;
+  const found = data.filter((item) => matches(search, item.name));
 
   return (
-    <div className="min-h-screen bg-bg text-ink">
-      <CatalogHeader theme={theme} onToggleTheme={onToggleTheme} onLogout={handleLogout} />
-
-      <main className="mx-auto flex max-w-4xl flex-col gap-5 px-4 py-8 sm:px-10">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h1 className="font-serif text-2xl font-semibold tracking-tight">Catalog</h1>
-            <p className="text-sm text-ink-2">Items and quantity tiers your quotes are priced from.</p>
-          </div>
-          <Button variant="primary" size="sm" onClick={() => openDialog("new")}>
-            Add item
+    <div className="flex max-w-5xl flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-ink-2">{t.catalog.intro}</p>
+        {/* On a phone the file actions sit in a small row under the main one. */}
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:items-center">
+          <Button
+            id="add-item"
+            variant="primary"
+            className="w-full sm:order-last sm:w-auto"
+            onClick={() => open("new")}
+          >
+            {t.catalog.add}
           </Button>
+          <Button size="sm" className="flex-1 sm:flex-none" onClick={() => setImporting(true)}>
+            {t.catalog.csv.import}
+          </Button>
+          {data.length > 0 && (
+            <Button
+              size="sm"
+              className="flex-1 sm:flex-none"
+              pending={exportFile.isPending && t.catalog.csv.export}
+              onClick={() => exportFile.mutate()}
+            >
+              {t.catalog.csv.export}
+            </Button>
+          )}
         </div>
+      </div>
 
-        {itemsQuery.isLoading && <p className="text-sm text-ink-3">Loading…</p>}
-        {itemsQuery.isError && (
-          <p className="text-sm text-alert">Couldn't load the catalog. Try reloading the page.</p>
-        )}
-        {itemsQuery.data && (
-          <CatalogTable
-            items={itemsQuery.data}
-            onEdit={openDialog}
-            onDelete={handleDelete}
-            deletingId={deleteMutation.isPending ? (deleteMutation.variables ?? null) : null}
-          />
-        )}
-      </main>
-
-      {editingItem && (
-        <CatalogItemDialog
-          item={editingItem === "new" ? null : editingItem}
-          isSaving={saveMutation.isPending}
-          errorMessage={saveErrorMessage}
-          onCancel={closeDialog}
-          onSave={(input) => {
-            if (editingItem === "new") createMutation.mutate(input);
-            else updateMutation.mutate({ id: editingItem.id, input });
+      {data.length > 0 && (
+        <Search
+          label={t.catalog.search}
+          value={search}
+          onChange={(query) => {
+            setSearch(query);
+            setMarked(null);
           }}
+        />
+      )}
+
+      {found.length ? (
+        <ul key={search} ref={list} className="divide-y divide-line rounded-xl bg-surface">
+          {found.map((item) => (
+            <CatalogRow
+              key={item.id}
+              item={item}
+              mark={marked?.id === item.id ? marked : null}
+              onEdit={() => open(item)}
+              onUndo={undoRemove}
+            />
+          ))}
+        </ul>
+      ) : data.length ? (
+        <Empty title={t.common.noMatch(search)} />
+      ) : (
+        <Empty title={t.catalog.emptyTitle}>
+          <p className="mb-3">{t.catalog.emptyBody}</p>
+          <p className="text-[15px] text-ink-3">{t.catalog.emptyExample}</p>
+        </Empty>
+      )}
+
+      {importing && (
+        <ImportDialog
+          isEmpty={!data.length}
+          onClose={() => setImporting(false)}
+          onImported={() => {
+            setSearch("");
+            setMarked(null);
+          }}
+        />
+      )}
+
+      {editing && (
+        <CatalogItemDialog
+          item={editing === "new" ? null : editing}
+          isSaving={save.isPending}
+          errorMessage={save.error && errorText(save.error)}
+          onCancel={() => setEditing(null)}
+          onSave={save.mutate}
         />
       )}
     </div>
