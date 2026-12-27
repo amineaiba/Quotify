@@ -5,9 +5,12 @@ import { Button } from "./Button";
 export function Loading() {
   const { t } = useI18n();
   return (
-    <p role="status" className="py-16 text-center text-ink-3">
-      {t.common.loading}
-    </p>
+    <div role="status" className="flex w-full max-w-2xl flex-col gap-3 py-4">
+      <span className="sr-only">{t.common.loading}</span>
+      {[0, 1, 2].map((row) => (
+        <div key={row} className="h-20 animate-pulse rounded-xl bg-surface motion-reduce:animate-none" />
+      ))}
+    </div>
   );
 }
 

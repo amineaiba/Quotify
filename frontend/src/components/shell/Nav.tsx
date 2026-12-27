@@ -27,7 +27,7 @@ export function Nav({ collapsed }: { collapsed: boolean }) {
           <span className={`whitespace-nowrap ${collapsed ? TOOLTIP : ""}`}>{t.nav[key]}</span>
           {key === "review" && !!data?.held_count && (
             <span
-              className={`absolute start-1/2 top-1.5 ms-2 min-w-5 rounded-[3px] px-1 text-center text-xs leading-5 font-semibold ${collapsed ? "lg:top-0" : "lg:static lg:ms-auto"} ${paperClass.yellow}`}
+              className={`absolute start-1/2 top-1 ms-3 min-w-5 rounded-[3px] px-1 text-center text-xs leading-5 font-semibold ${collapsed ? "lg:start-auto lg:-end-2 lg:-top-1 lg:ms-0 lg:min-w-4 lg:text-[11px] lg:leading-4" : "lg:static lg:ms-auto"} ${paperClass.yellow}`}
             >
               {data.held_count}
             </span>

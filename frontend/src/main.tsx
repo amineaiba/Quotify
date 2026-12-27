@@ -7,7 +7,10 @@ import "./index.css";
 import { AuthProvider } from "./lib/AuthContext.tsx";
 import { I18nProvider } from "./lib/i18n/I18nContext.tsx";
 
-const queryClient = new QueryClient();
+// One quick retry: the default three hide an error behind "loading" for 7 seconds.
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: 1, retryDelay: 500 } },
+});
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -12,7 +12,13 @@ import { Loading } from "./PageState";
 export function ProtectedRoute({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
 
-  if (isLoading) return <Loading />;
+  if (isLoading) {
+    return (
+      <div className="mx-auto max-w-2xl p-4">
+        <Loading />
+      </div>
+    );
+  }
 
   if (!isAuthenticated) return <Navigate to="/login" replace />;
 
