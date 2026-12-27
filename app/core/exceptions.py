@@ -23,6 +23,13 @@ class NoConfirmableQuote(Exception):
     pass
 
 
+class EarlierQuoteLeftOut(Exception):
+    """The last quote lacks items of the quote sent before it, so "ok" is not clear."""
+
+    def __init__(self, items: list[str]):
+        self.items = items
+
+
 class OrderAlreadyExists(Exception):
     pass
 

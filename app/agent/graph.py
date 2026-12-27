@@ -18,6 +18,7 @@ from app.llm.client import get_client
 from app.models.conversation import Message, Sender
 from app.schemas.agent import AgentReply
 from app.schemas.pricing import PriceBreakdown
+from app.services.quotes import prices_match, sent_quotes
 
 logger = logging.getLogger(__name__)
 
@@ -117,6 +118,41 @@ graph.add_edge("run_tools", "call_model")
 COMPILED_GRAPH = graph.compile()
 
 
+REPAIR_PROMPT = """[Automatic check, not from the client. Never mention it.]
+Your reply was not sent: its amounts do not match the calculated prices.
+Priced with calc_price in this turn: {priced}.
+Last quote the client received: {last_sent}.
+Call calc_price now for every item your reply names, also the ones priced in
+earlier messages (use search_catalog to find their ids). Then write the whole
+reply again with each price, one total in DA, and no other amount. If you
+cannot price an item yet, ask about it without any amount for it."""
+
+
+def _describe(lines: list[PriceBreakdown]) -> str:
+    if not lines:
+        return "nothing"
+    items = ", ".join(f"{line.quantity} x {line.name} = {line.total} DA" for line in lines)
+    return f"{items}, total {sum(line.total for line in lines)} DA"
+
+
+def _to_reply(state: AgentState) -> AgentReply:
+    # An item priced again replaces its first price: a corrected quantity must not count twice.
+    lines = list({line.item_id: line for line in state["lines"]}.values())
+    message, confidence = _extract_confidence(state["history"][-1].parts[0].text)
+    return AgentReply(
+        status="quote_ready" if lines else "needs_info",
+        message=message,
+        lines=lines,
+        confidence=confidence,
+        # Saved messages hold no tool calls, so any call found here is from this run.
+        asks_owner=any(
+            call.name == "ask_owner"
+            for content in state["history"]
+            for call in _function_calls(content)
+        ),
+    )
+
+
 async def run_agent(
     session: AsyncSession,
     history: list[types.Content],
@@ -137,12 +173,22 @@ async def run_agent(
         "recursion_limit": MAX_TURNS * 2,
     }
     try:
-        final_state = await COMPILED_GRAPH.ainvoke(initial_state, config=config)
+        state = await COMPILED_GRAPH.ainvoke(initial_state, config=config)
     except GraphRecursionError as err:
         raise AgentTurnLimitExceeded() from err
+    reply = _to_reply(state)
 
-    lines = final_state["lines"]
-    status = "quote_ready" if lines else "needs_info"
-    raw_text = final_state["history"][-1].parts[0].text
-    message_text, confidence = _extract_confidence(raw_text)
-    return AgentReply(status=status, message=message_text, lines=lines, confidence=confidence)
+    last_quote = await sent_quotes(session, conversation_id) if conversation_id else []
+    last_sent = [PriceBreakdown(**line) for quote in last_quote for line in quote.lines]
+    if prices_match(reply.message, reply.lines, last_sent):
+        return reply
+
+    logger.info("reply does not match its prices, asking the model to repair it")
+    repair = REPAIR_PROMPT.format(priced=_describe(reply.lines), last_sent=_describe(last_sent))
+    state["history"].append(user_message(repair))
+    try:
+        reply = _to_reply(await COMPILED_GRAPH.ainvoke(state, config=config))
+    except GraphRecursionError:
+        logger.warning("the repair did not finish, the first reply is held")
+    reply.price_mismatch = not prices_match(reply.message, reply.lines, last_sent)
+    return reply

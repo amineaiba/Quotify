@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import (
     BelowMinimumQuantity,
+    EarlierQuoteLeftOut,
     ItemNotFound,
     NoConfirmableQuote,
     OrderAlreadyExists,
@@ -50,6 +51,19 @@ TOOLS = types.Tool(
             ),
             parameters_json_schema={"type": "object", "properties": {}},
         ),
+        types.FunctionDeclaration(
+            name="ask_owner",
+            description=(
+                "Hand a question about the business to its owner: discount, delivery, "
+                "deadline, payment, or any rule or fact that is not in the catalog. "
+                "The owner reads your reply before the client gets it."
+            ),
+            parameters_json_schema={
+                "type": "object",
+                "properties": {"question": {"type": "string"}},
+                "required": ["question"],
+            },
+        ),
     ]
 )
 
@@ -83,6 +97,12 @@ async def dispatch(
                 return {"error": "NoConfirmableQuote"}
             order = await confirm_order(session, conversation_id)
             return {"order_id": str(order.id), "status": order.status.value}
+        if name == "ask_owner":
+            # Nothing to do here: run_agent sees the call and the reply is held.
+            return {
+                "status": "The owner will answer. Tell the client in one short sentence that "
+                "you are asking, without guessing the answer."
+            }
         return {"error": "UnknownTool", "name": name}
     except ItemNotFound as e:
         return {"error": "ItemNotFound", "item_id": str(e.item_id)}
@@ -90,5 +110,13 @@ async def dispatch(
         return {"error": "BelowMinimumQuantity", "min_qty": e.min_qty}
     except NoConfirmableQuote:
         return {"error": "NoConfirmableQuote"}
+    except EarlierQuoteLeftOut as e:
+        return {
+            "error": "EarlierQuoteLeftOut",
+            "items": e.items,
+            "hint": "No order was created. The last quote does not include these items from the "
+            "quote before it. Price again everything the client still wants, give one total, "
+            "and ask them to confirm it.",
+        }
     except OrderAlreadyExists:
         return {"error": "AlreadyConfirmed"}

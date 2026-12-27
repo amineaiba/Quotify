@@ -20,6 +20,8 @@ class HoldReason(enum.StrEnum):
     low_confidence = "low_confidence"
     rate_limited = "rate_limited"
     ask_always = "ask_always"
+    price_mismatch = "price_mismatch"
+    asks_owner = "asks_owner"
 
 
 class Quote(Base):
