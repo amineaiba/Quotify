@@ -10,6 +10,7 @@ from app.core.config import get_settings
 from app.core.rate_limit import is_rate_limited
 from app.db.session import get_session, get_session_factory
 from app.meta.signature import verify_signature
+from app.models.business import AgentMode, Business
 from app.models.conversation import Channel, Sender
 from app.models.quote import HoldReason, QuoteStatus
 from app.services.conversation import (
@@ -116,6 +117,12 @@ async def _reply_to_message(
     """
     try:
         async with session_factory() as session:
+            business = await session.get(Business, business_id)
+            if not business.agent_enabled:
+                return
+            mode = business.agent_mode
+            threshold = 90 if mode == AgentMode.careful else get_settings().confidence_threshold
+
             history = messages_to_history(await get_conversation_history(session, conversation_id))
             reply = await run_agent(
                 session, history, conversation_id=conversation_id, business_id=business_id
@@ -124,7 +131,9 @@ async def _reply_to_message(
             hold_reason: HoldReason | None = None
             if await is_rate_limited(conversation_id):
                 hold_reason = HoldReason.rate_limited
-            elif reply.confidence is None or reply.confidence < get_settings().confidence_threshold:
+            elif mode == AgentMode.ask_always:
+                hold_reason = HoldReason.ask_always
+            elif reply.confidence is None or reply.confidence < threshold:
                 hold_reason = HoldReason.low_confidence
 
             status = QuoteStatus.pending if hold_reason else QuoteStatus.auto_sent

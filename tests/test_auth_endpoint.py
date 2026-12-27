@@ -1,3 +1,11 @@
+import uuid
+
+import pytest
+
+from app.models.business import Business
+from tests.conftest import register_and_login
+
+
 async def test_register_creates_business(client, session):
     response = await client.post(
         "/api/v1/auth/register",
@@ -119,3 +127,70 @@ async def test_users_me_returns_business(client, session):
 
     assert response.status_code == 200
     assert response.json()["email"] == "me@atelier.dz"
+
+
+async def test_update_me_saves_agent_settings(client, session):
+    token = await register_and_login(client, "settings@atelier.dz")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    before = (await client.get("/api/v1/auth/users/me", headers=headers)).json()
+    assert (before["agent_enabled"], before["agent_mode"]) == (True, "balanced")
+
+    response = await client.patch(
+        "/api/v1/auth/users/me",
+        headers=headers,
+        json={"name": "  New Name ", "agent_enabled": False, "agent_mode": "careful"},
+    )
+
+    assert response.status_code == 200
+    after = (await client.get("/api/v1/auth/users/me", headers=headers)).json()
+    assert after == response.json()
+    assert (after["name"], after["agent_enabled"], after["agent_mode"]) == (
+        "New Name",
+        False,
+        "careful",
+    )
+
+
+async def test_update_me_ignores_privileged_fields(client, session):
+    token = await register_and_login(client, "priv@atelier.dz")
+    headers = {"Authorization": f"Bearer {token}"}
+    me = (await client.get("/api/v1/auth/users/me", headers=headers)).json()
+    business = await session.get(Business, uuid.UUID(me["id"]))
+    api_key = business.api_key
+
+    response = await client.patch(
+        "/api/v1/auth/users/me",
+        headers=headers,
+        json={
+            "is_superuser": True,
+            "is_verified": True,
+            "api_key": "stolen",
+            "whatsapp_phone_number_id": "999",
+        },
+    )
+
+    assert response.status_code == 200
+    await session.refresh(business)
+    assert (business.is_superuser, business.is_verified) == (False, False)
+    assert (business.api_key, business.whatsapp_phone_number_id) == (api_key, None)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"name": "   "},
+        {"name": None},
+        {"agent_enabled": None},
+        {"agent_mode": None},
+        {"agent_mode": "never"},
+    ],
+)
+async def test_update_me_rejects_bad_values(client, session, body):
+    token = await register_and_login(client, "bad@atelier.dz")
+
+    response = await client.patch(
+        "/api/v1/auth/users/me", headers={"Authorization": f"Bearer {token}"}, json=body
+    )
+
+    assert response.status_code == 422

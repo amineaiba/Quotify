@@ -5,9 +5,11 @@ import logging
 import uuid
 
 import httpx
+import pytest
 from sqlalchemy import select
 
 from app.core.config import get_settings
+from app.models.business import AgentMode
 from app.models.conversation import Channel, Message, Sender
 from app.models.order import Order
 from app.models.quote import HoldReason, Quote, QuoteStatus
@@ -394,4 +396,62 @@ async def test_auto_sent_reply_without_price_is_only_a_message(client, session, 
 
     result = await session.execute(select(Message).where(Message.sender == Sender.agent))
     assert result.scalar_one().content == "salam !"
+    assert (await session.execute(select(Quote))).scalars().all() == []
+
+
+@pytest.mark.parametrize(
+    ("mode", "confidence", "hold_reason"),
+    [
+        (AgentMode.balanced, 75, None),
+        (AgentMode.careful, 89, HoldReason.low_confidence),
+        (AgentMode.careful, 90, None),
+        (AgentMode.ask_always, 100, HoldReason.ask_always),
+    ],
+)
+async def test_agent_mode_decides_what_waits(
+    client, session, monkeypatch, mode, confidence, hold_reason
+):
+    await make_business(session, whatsapp_phone_number_id=PHONE_NUMBER_ID, agent_mode=mode)
+    await session.commit()
+    sent = []
+
+    async def fake_run_agent(session, history, conversation_id=None, business_id=None):
+        return AgentReply(
+            status="quote_ready", message="9500 DA", lines=[_LINE], confidence=confidence
+        )
+
+    async def fake_send_message(phone_number_id, to, text):
+        sent.append(text)
+
+    monkeypatch.setattr("app.routers.webhooks.whatsapp.run_agent", fake_run_agent)
+    monkeypatch.setattr("app.routers.webhooks.whatsapp.send_message", fake_send_message)
+
+    body_bytes = json.dumps(_payload()).encode()
+    headers = {"X-Hub-Signature-256": _sign(body_bytes), "Content-Type": "application/json"}
+    await client.post("/api/v1/webhooks/whatsapp", content=body_bytes, headers=headers)
+
+    quote = (await session.execute(select(Quote))).scalar_one()
+    assert quote.hold_reason == hold_reason
+    assert quote.status == (QuoteStatus.pending if hold_reason else QuoteStatus.auto_sent)
+    assert sent == ([] if hold_reason else ["9500 DA"])
+
+
+async def test_agent_off_only_saves_the_client_message(client, session, monkeypatch):
+    await make_business(session, whatsapp_phone_number_id=PHONE_NUMBER_ID, agent_enabled=False)
+    await session.commit()
+    called = []
+
+    async def must_not_run(*args, **kwargs):
+        called.append(args)
+
+    monkeypatch.setattr("app.routers.webhooks.whatsapp.run_agent", must_not_run)
+    monkeypatch.setattr("app.routers.webhooks.whatsapp.send_message", must_not_run)
+
+    body_bytes = json.dumps(_payload()).encode()
+    headers = {"X-Hub-Signature-256": _sign(body_bytes), "Content-Type": "application/json"}
+    response = await client.post("/api/v1/webhooks/whatsapp", content=body_bytes, headers=headers)
+
+    assert response.status_code == 200
+    assert called == []
+    assert (await session.execute(select(Message))).scalar_one().sender == Sender.client
     assert (await session.execute(select(Quote))).scalars().all() == []

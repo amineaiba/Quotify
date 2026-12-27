@@ -19,6 +19,7 @@ class QuoteStatus(enum.StrEnum):
 class HoldReason(enum.StrEnum):
     low_confidence = "low_confidence"
     rate_limited = "rate_limited"
+    ask_always = "ask_always"
 
 
 class Quote(Base):
