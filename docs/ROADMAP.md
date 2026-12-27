@@ -54,23 +54,25 @@ Each phase needs the one before it.
 
 Fixes:
 
-- [ ] Remove the old hand-written loop (`app/agent/loop.py`) and its tests
-- [ ] Confirm the right quote when the client says "ok" after a side question.
+- [x] Remove the old hand-written loop (`app/agent/loop.py`) and its tests
+- [x] Confirm the right quote when the client says "ok" after a side question.
       Today the code takes the last reply, and it may have no price.
-- [ ] Save only replies with a price as quotes
-- [ ] Let the owner edit the price on the review card. The order uses that price.
-- [ ] Stop Gemini calls from blocking the server
-- [ ] Repair the search eval. It expects number ids, but the catalog uses UUIDs.
+- [x] Save only replies with a price as quotes
+- [x] Let the owner edit the price on the review card. The order uses that price.
+- [x] Stop Gemini calls from blocking the server
+- [x] Repair the search eval. It expects number ids, but the catalog uses UUIDs.
 
 Redesign:
 
-- [ ] Choose a new look: colors, fonts and shared components
-- [ ] Design for phones first, then adapt to large screens
-- [ ] Dashboard in French, Arabic (right to left) and English
-- [ ] Redesign the landing, login, inbox, review, history and catalog pages
-- [ ] Show the chat next to the inbox list on large screens
-- [ ] Show the client's message on each review card
-- [ ] Add a home page: today's quotes and what needs the owner
+- [x] Choose a new look: colors, fonts and shared components
+- [x] Design for phones first, then adapt to large screens
+- [x] Dashboard in French, Arabic (right to left) and English
+- [x] Redesign the landing, login, inbox, review, history and catalog pages
+- [x] Show the chat next to the inbox list on large screens
+- [x] Show the client's message on each review card
+- [x] Add a home page: today's quotes and what needs the owner
+- [x] Settings page: general and agent settings
+- [x] Sidebar that collapses on large screens
 
 Keep the catalog form simple here. Phase 2 changes it.
 
