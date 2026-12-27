@@ -1,5 +1,4 @@
 import uuid
-from dataclasses import dataclass, field
 from types import SimpleNamespace
 
 import pytest_asyncio
@@ -79,50 +78,9 @@ async def client(session: AsyncSession, _test_db_engine) -> AsyncClient:
     app.dependency_overrides.clear()
 
 
-# --- test doubles for the Gemini client -------------------------------
-# run_agent only ever touches response.candidates[0].content,
-# response.function_calls, and response.text — these fakes provide
-# exactly that, nothing more.
-
-
-@dataclass
-class FakeCall:
-    name: str
-    args: dict
-
-
-@dataclass
-class FakeCandidate:
-    content: object = None
-
-
-@dataclass
-class FakeResponse:
-    function_calls: list
-    text: str = ""
-    candidates: list = field(default_factory=lambda: [FakeCandidate()])
-
-
-class FakeModels:
-    def __init__(self, responses):
-        self._responses = iter(responses)
-
-    def generate_content(self, **kwargs):
-        return next(self._responses)
-
-
-class FakeClient:
-    def __init__(self, responses):
-        self.models = FakeModels(responses)
-
-
 # --- test doubles for the LangGraph agent (app/agent/graph.py) ------------
-# call_model only reads response.candidates[0].content, and run_tools/
-# has_tool_calls read function calls out of content.parts (see
-# app.agent.graph._function_calls) — so these doubles build real
-# google.genai Content/Part objects, unlike FakeResponse above which
-# leaves content as None and exposes function_calls as a flat list
-# instead (matching the hand-written loop.py's reads).
+# call_model reads response.candidates[0].content, and run_tools/has_tool_calls
+# read function calls out of content.parts, so these build real google.genai objects.
 
 
 def graph_tool_call_content(name: str, args: dict) -> types.Content:

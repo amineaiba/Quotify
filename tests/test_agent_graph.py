@@ -1,5 +1,6 @@
 import pytest
 from google.genai import types
+from pydantic import ValidationError
 from sqlalchemy import select
 
 from app.agent.graph import (
@@ -16,6 +17,7 @@ from app.core.exceptions import AgentTurnLimitExceeded
 from app.models.conversation import Channel, Message, Sender
 from app.models.order import Order
 from app.models.quote import QuoteStatus
+from app.schemas.agent import AgentReply
 from app.schemas.pricing import PriceBreakdown
 from app.services.conversation import get_or_create_client, get_or_create_conversation
 from app.services.quotes import save_quote
@@ -27,6 +29,16 @@ from tests.conftest import (
     make_business,
     seed_flyer,
 )
+
+def test_agent_reply_defaults_to_empty_lines():
+    reply = AgentReply(status="needs_info", message="what quantity?")
+    assert reply.lines == []
+
+
+def test_agent_reply_rejects_unknown_status():
+    with pytest.raises(ValidationError):
+        AgentReply(status="something_else", message="hi")
+
 
 # --- call_model ------------------------------------------------------------
 
