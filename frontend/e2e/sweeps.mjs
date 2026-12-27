@@ -43,7 +43,7 @@ async function sweep(viewport, lang) {
   const check = async (path, load = move) => {
     await load(page, path);
     assert.deepEqual(await page.evaluate(overflow), [], `${path} overflows`);
-    if (/^\/(inbox|quotes)/.test(path)) assert.ok((await page.evaluate(rows)) <= 1, `${path}: filters wrap`);
+    if (/^\/(inbox|quotes|orders)/.test(path)) assert.ok((await page.evaluate(rows)) <= 1, `${path}: filters wrap`);
   };
 
   await scenario(`every page fits at ${viewport.width}px (${lang}), no console errors`, async () => {
@@ -55,11 +55,25 @@ async function sweep(viewport, lang) {
     const quotes = (await api("/api/v1/quotes")).data;
     const chat = chats.find((c) => c.client.name === "Yacine Benali");
     const quote = quotes.find((q) => q.client.name === "Yacine Benali");
-    for (const path of ["/home", "/review", "/inbox", `/inbox/${chat.id}`, "/quotes", `/quotes?quote=${quote.id}`, "/catalog", "/settings"]) {
+    const order = (await api("/api/v1/orders")).data.find((o) => o.client.name === "Yacine Benali");
+    for (const path of ["/orders", `/orders/${order.id}`, "/home", "/review", "/inbox", `/inbox/${chat.id}`, "/quotes", `/quotes?quote=${quote.id}`, "/catalog", "/settings"]) {
       await check(path);
     }
     assert.deepEqual(page.problems, []);
   });
+  await page.context().close();
+}
+
+/** A long question in the shared dialog, on the narrowest phone. Given up, so nothing is stored. */
+async function sweepDialog(lang) {
+  const page = await newPage({ width: 360, height: 780 }, { lang });
+  await login(page);
+  const api = await apiClient();
+  const order = (await api("/api/v1/orders")).data.find((o) => o.client.name === "Yacine Benali");
+  await move(page, `/orders/${order.id}`);
+  await page.locator("article button.text-alert").click();
+  await page.getByRole("alertdialog").waitFor();
+  assert.deepEqual(await page.evaluate(overflow), [], `confirm dialog (${lang}) overflows`);
   await page.context().close();
 }
 
@@ -68,6 +82,9 @@ export async function sweeps() {
   await sweep({ width: 360, height: 780 }, "fr");
   await sweep(PHONE, "ar");
   await sweep(LARGE, "fr");
+  await scenario("an open confirm dialog fits at 360px (fr, ar, en)", async () => {
+    for (const lang of ["fr", "ar", "en"]) await sweepDialog(lang);
+  });
 }
 
 /** Its own browsers: the failed requests log console errors on purpose. */

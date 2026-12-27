@@ -81,7 +81,7 @@ function ConfirmDialog({ question, answer }: Asked) {
           {question.text}
         </p>
         {/* The safe button comes first, so the dialog opens with the focus on it. */}
-        <div className="mt-3 flex gap-2">
+        <div className="mt-3 flex flex-wrap gap-2">
           <Button className="flex-1" onClick={() => finish(false)}>
             {question.no ?? t.catalog.cancel}
           </Button>

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { Link } from "react-router-dom";
 
 type RowProps = {
@@ -13,9 +13,9 @@ type RowProps = {
   waiting?: boolean;
 };
 
-export function RowList({ label, children }: { label: string; children: ReactNode }) {
+export function RowList({ label, children, ref }: { label: string; children: ReactNode; ref?: Ref<HTMLUListElement> }) {
   return (
-    <ul aria-label={label} className="divide-y divide-line overflow-hidden rounded-xl bg-surface">
+    <ul ref={ref} aria-label={label} className="divide-y divide-line overflow-hidden rounded-xl bg-surface">
       {children}
     </ul>
   );

@@ -1,5 +1,6 @@
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { useI18n } from "../../lib/i18n/I18nContext";
+import { QuoteTabs } from "../QuoteTabs";
 import { Icon } from "./Icon";
 import { PAGES } from "./pages";
 import { Sidebar } from "./Sidebar";
@@ -28,6 +29,7 @@ export function AppShell() {
             <Icon path={SETTINGS.icon} />
           </Link>
         </header>
+        {(page?.key === "quotes" || page?.key === "orders") && <QuoteTabs />}
         <main className="flex flex-1 flex-col pb-8">
           <Outlet />
         </main>

@@ -1,3 +1,4 @@
+import pytest
 from sqlalchemy import select
 
 from app.models.business import Business
@@ -70,6 +71,7 @@ async def test_get_order_returns_detail(client, session):
     body = response.json()
     assert body["id"] == str(order.id)
     assert body["conversation_id"] == str(conv.id)
+    assert body["quote_id"] == str(order.quote_id)
     assert body["quote"]["lines"][0]["name"] == "Faïence 20x20"
 
 
@@ -93,3 +95,61 @@ async def test_get_unknown_order_returns_404(client, session):
         "/api/v1/orders/00000000-0000-0000-0000-000000000000", headers=headers
     )
     assert response.status_code == 404
+
+
+async def _order(client, session, email):
+    headers = await _auth_headers(client, email)
+    business_id = await _business_id(session, email)
+    cl = await get_or_create_client(session, business_id, "+213555000000")
+    conv = await get_or_create_conversation(session, business_id, cl.id, Channel.whatsapp)
+    await save_quote(session, conv.id, "devis", 95, [_LINE], QuoteStatus.auto_sent)
+    order = await confirm_order(session, conv.id)
+    return headers, f"/api/v1/orders/{order.id}"
+
+
+def _change(status, from_status):
+    return {"status": status, "from_status": from_status}
+
+
+@pytest.mark.parametrize("status", ["done", "cancelled"])
+async def test_confirmed_order_changes_and_goes_back(client, session, status):
+    headers, url = await _order(client, session, "a@atelier.dz")
+
+    changed = await client.patch(url, headers=headers, json=_change(status, "confirmed"))
+    undone = await client.patch(url, headers=headers, json=_change("confirmed", status))
+
+    assert (changed.status_code, changed.json()["status"]) == (200, status)
+    assert (undone.status_code, undone.json()["status"]) == (200, "confirmed")
+
+
+@pytest.mark.parametrize(
+    "status,from_status",
+    [("done", "cancelled"), ("cancelled", "done"), ("confirmed", "confirmed"), ("done", "done")],
+)
+async def test_other_changes_are_refused(client, session, status, from_status):
+    headers, url = await _order(client, session, "a@atelier.dz")
+
+    response = await client.patch(url, headers=headers, json=_change(status, from_status))
+
+    assert response.status_code == 422
+
+
+async def test_change_from_an_old_status_is_a_conflict(client, session):
+    headers, url = await _order(client, session, "a@atelier.dz")
+    await client.patch(url, headers=headers, json=_change("done", "confirmed"))
+
+    response = await client.patch(url, headers=headers, json=_change("cancelled", "confirmed"))
+
+    assert response.status_code == 409
+    assert (await client.get(url, headers=headers)).json()["status"] == "done"
+
+
+async def test_another_business_cannot_change_the_order(client, session):
+    headers, url = await _order(client, session, "a@atelier.dz")
+    other = await _auth_headers(client, "b@atelier.dz")
+
+    response = await client.patch(url, headers=other, json=_change("cancelled", "confirmed"))
+
+    assert response.status_code == 404
+    assert (await client.patch(url, json=_change("done", "confirmed"))).status_code == 401
+    assert (await client.get(url, headers=headers)).json()["status"] == "confirmed"

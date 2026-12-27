@@ -38,13 +38,14 @@ The agent is the same for every business. Only the owner's setup changes:
 - [x] WhatsApp webhook: signature check, no duplicate messages, reply in the background
 - [x] Guardrails: confidence score and rate limit hold a reply for review
 - [x] Review endpoints: list, approve, reject
-- [x] Order endpoints: list, read
+- [x] Order endpoints: list, read, change status
 - [x] Failed WhatsApp sends are retried and logged
 
 **Dashboard**
 
 - [x] Landing page and login
 - [x] Catalog, inbox, chat, review queue and quote history
+- [x] Orders page: list, details, mark done or cancelled, undo
 
 ## Next
 
@@ -98,7 +99,7 @@ No custom formulas. If a request does not fit, the agent sends it to the owner.
 
 - [ ] PDF quote with a number, an expiry date and versions
 - [ ] Send the PDF on WhatsApp
-- [ ] Orders page in the dashboard
+- [x] Orders page in the dashboard
 
 ### Phase 5: Proof
 
@@ -120,5 +121,4 @@ No custom formulas. If a request does not fit, the agent sends it to the owner.
 - Connecting WhatsApp from the dashboard (Meta Embedded Signup)
 - Email verification and password reset
 - Background job queue, error tracking and metrics
-- Order cancellation
 - A limit on the conversation history sent to Gemini

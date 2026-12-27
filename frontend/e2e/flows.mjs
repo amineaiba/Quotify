@@ -111,6 +111,28 @@ export async function flows() {
     assert.equal(order.quote.subtotal, 1500);
   });
 
+  await scenario("open an order, mark it done, undo, then cancel", async () => {
+    const { id } = await orderOf("Client Test");
+    const statusNow = async () => (await orderOf("Client Test")).status;
+    const sentBefore = (await sent()).length;
+    await visit(phone, "/orders");
+    await phone.locator(`main a[href="/orders/${id}"]`).click();
+    const note = (value) => phone.getByRole("status").filter({ hasText: value }).waitFor();
+
+    await phone.getByRole("button", { name: "Marquer terminée" }).click();
+    await note("Commande de Client Test terminée");
+    assert.equal(await statusNow(), "done");
+    await phone.locator(".toast").getByRole("button", { name: "Annuler" }).click();
+    await phone.getByRole("button", { name: "Marquer terminée" }).waitFor();
+    assert.equal(await statusNow(), "confirmed");
+
+    await phone.getByRole("button", { name: "Annuler la commande" }).click();
+    await phone.getByRole("alertdialog").getByRole("button", { name: "Annuler la commande" }).click();
+    await note("Commande de Client Test annulée");
+    assert.equal(await statusNow(), "cancelled");
+    assert.equal((await sent()).length, sentBefore);
+  });
+
   await scenario("agent off saves the message and sends nothing", async () => {
     const toggle = desk.getByRole("switch", { name: /Réponses automatiques/ });
     await saved(desk, () => toggle.click());

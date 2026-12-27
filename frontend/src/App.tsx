@@ -7,6 +7,7 @@ import { QuoteHistory } from "./pages/history/QuoteHistory";
 import { Home } from "./pages/home/Home";
 import { Landing } from "./pages/landing/Landing";
 import { Login } from "./pages/login/Login";
+import { Orders } from "./pages/orders/Orders";
 import { Settings } from "./pages/settings/Settings";
 import { Review } from "./pages/review/Review";
 import { useAuth } from "./lib/AuthContext";
@@ -35,6 +36,7 @@ function App() {
         <Route path="/review" element={<Review />} />
         <Route path="/inbox/:id?" element={<Conversations />} />
         <Route path="/quotes" element={<QuoteHistory />} />
+        <Route path="/orders/:id?" element={<Orders />} />
         <Route path="/catalog" element={<Catalog />} />
         <Route path="/settings" element={<Settings theme={theme} onToggleTheme={toggleTheme} />} />
       </Route>

@@ -1,7 +1,7 @@
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import NoConfirmableQuote, OrderAlreadyExists
@@ -42,6 +42,26 @@ async def confirm_order(session: AsyncSession, conversation_id: uuid.UUID) -> Or
     session.add(order)
     await session.commit()
     return order
+
+
+async def set_order_status(
+    session: AsyncSession,
+    business_id: uuid.UUID,
+    order_id: uuid.UUID,
+    status: OrderStatus,
+    from_status: OrderStatus,
+) -> bool:
+    """False if the order is no longer `from_status`. One UPDATE, so two writers can't both win."""
+    stmt = (
+        update(Order)
+        .where(
+            Order.id == order_id, Order.business_id == business_id, Order.status == from_status
+        )
+        .values(status=status)
+    )
+    result = await session.execute(stmt)
+    await session.commit()
+    return result.rowcount == 1
 
 
 @dataclass
