@@ -20,22 +20,24 @@ export function Sidebar() {
     <div
       className={`sticky bottom-0 z-10 order-last border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:top-0 lg:order-first lg:flex lg:h-dvh lg:shrink-0 lg:flex-col lg:border-e lg:border-t-0 lg:bg-surface-3 lg:p-3 lg:transition-[width] lg:duration-200 motion-reduce:transition-none ${collapsed ? "lg:w-[4.5rem]" : "lg:w-56"}`}
     >
-      <div className={`hidden pt-2 pb-6 lg:flex ${collapsed ? "justify-center" : "px-3"}`}>
+      <div
+        className={`hidden pt-2 pb-6 lg:flex lg:items-center lg:gap-1 ${collapsed ? "flex-col" : "justify-between ps-3"}`}
+      >
         <Logo compact={collapsed} />
+        <button
+          type="button"
+          aria-expanded={!collapsed}
+          onClick={() => setCollapsed(!collapsed)}
+          className="group relative grid size-11 shrink-0 place-items-center rounded-lg text-ink-3 hover:bg-surface-2"
+        >
+          <Icon
+            path="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM9 4v16"
+            className="rtl:-scale-x-100"
+          />
+          <span className={`whitespace-nowrap text-[15px] ${TOOLTIP}`}>{label}</span>
+        </button>
       </div>
       <Nav collapsed={collapsed} />
-      <button
-        type="button"
-        aria-expanded={!collapsed}
-        onClick={() => setCollapsed(!collapsed)}
-        className={`group relative mt-auto hidden min-h-11 items-center gap-3 rounded-lg px-3 text-[15px] text-ink-3 hover:bg-surface-2 lg:flex ${collapsed ? "justify-center" : ""}`}
-      >
-        <Icon
-          path="M15 6l-6 6 6 6"
-          className={collapsed ? "-scale-x-100 rtl:scale-x-100" : "rtl:-scale-x-100"}
-        />
-        <span className={`whitespace-nowrap ${collapsed ? TOOLTIP : ""}`}>{label}</span>
-      </button>
     </div>
   );
 }

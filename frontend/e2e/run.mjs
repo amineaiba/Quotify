@@ -2,7 +2,7 @@
 import { spawn } from "node:child_process";
 
 import { flows } from "./flows.mjs";
-import { API, APP, close, open, passed } from "./helpers.mjs";
+import { API, APP, close, open, passed, WEB_PORT } from "./helpers.mjs";
 import { screenshots } from "./shots.mjs";
 import { errorState, sweeps } from "./sweeps.mjs";
 
@@ -52,7 +52,7 @@ try {
     if (await answers(url)) throw new Error(`${url} is already in use`);
   }
   start("uv", ["run", "python", "e2e/server.py"], root);
-  start("node", ["node_modules/vite/bin/vite.js", "--port", "5174", "--strictPort"], frontend, { VITE_API_URL: API });
+  start("node", ["node_modules/vite/bin/vite.js", "--port", WEB_PORT, "--strictPort"], frontend, { VITE_API_URL: API });
   await Promise.all([waitFor(`${API}/health`), waitFor(APP)]);
   await open();
 

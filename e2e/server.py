@@ -14,19 +14,25 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-DB_NAME = "quotify_e2e"
+DB_NAME = os.environ.get("QUOTIFY_E2E_DB", "quotify_e2e")
+# This database is dropped on every run: never point it at a real one.
+if not re.fullmatch(r"quotify_e2e(_[a-z0-9]+)?", DB_NAME):
+    sys.exit(f"QUOTIFY_E2E_DB must be quotify_e2e[_suffix], got {DB_NAME!r}")
+REDIS_DB = int(os.environ.get("QUOTIFY_E2E_REDIS_DB", "15"))
+API_PORT = int(os.environ.get("QUOTIFY_E2E_API_PORT", "8010"))
+WEB_PORT = int(os.environ.get("QUOTIFY_E2E_WEB_PORT", "5174"))
 SERVER_URL = "postgresql+asyncpg://quotify:quotify@localhost:5433"
 
 # Set before the app is imported. These win over .env, so no real key is ever used.
 os.environ.update(
     DATABASE_URL=f"{SERVER_URL}/{DB_NAME}",
-    REDIS_URL="redis://localhost:6380/15",
+    REDIS_URL=f"redis://localhost:6380/{REDIS_DB}",
     GEMINI_API_KEY="e2e-fake",
     JWT_SECRET="e2e-jwt-secret-that-is-long-enough-for-hs256",
     META_APP_SECRET="e2e-app-secret",
     META_VERIFY_TOKEN="e2e-verify",
     WHATSAPP_ACCESS_TOKEN="e2e-fake",
-    CORS_ORIGINS='["http://localhost:5174"]',
+    CORS_ORIGINS=f'["http://localhost:{WEB_PORT}"]',
     RATE_LIMIT_MAX_PER_HOUR="1000",
     CONFIDENCE_THRESHOLD="70",
 )
@@ -150,11 +156,10 @@ app.routers.quotes.send_message = app.routers.webhooks.whatsapp.send_message = r
 
 
 async def recreate_database() -> None:
-    assert DB_NAME == "quotify_e2e", "this script only drops quotify_e2e"
     admin = create_async_engine(f"{SERVER_URL}/postgres", isolation_level="AUTOCOMMIT")
     async with admin.connect() as conn:
-        await conn.exec_driver_sql("DROP DATABASE IF EXISTS quotify_e2e WITH (FORCE)")
-        await conn.exec_driver_sql("CREATE DATABASE quotify_e2e")
+        await conn.exec_driver_sql(f"DROP DATABASE IF EXISTS {DB_NAME} WITH (FORCE)")
+        await conn.exec_driver_sql(f"CREATE DATABASE {DB_NAME}")
     await admin.dispose()
 
 
@@ -336,4 +341,4 @@ if __name__ == "__main__":
     asyncio.run(recreate_database())
     command.upgrade(Config("alembic.ini"), "head")
     asyncio.run(prepare())
-    uvicorn.run(api, host="127.0.0.1", port=8010, log_level="warning")
+    uvicorn.run(api, host="127.0.0.1", port=API_PORT, log_level="warning")
