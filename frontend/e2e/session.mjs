@@ -93,9 +93,14 @@ export async function session() {
     await page.getByRole("button", { name: "Se déconnecter" }).click();
     await page.waitForURL("**/login");
     assert.equal(await storedToken(page), null);
+    // Without an answer the quotes stay empty: nothing is left from before the logout.
+    await page.route("**/api/v1/quotes", (route) => route.abort());
     // Left on purpose: the next login starts at Home.
     await fillLogin(page);
     await page.waitForURL("**/home");
+    await page.locator('nav a[href="/quotes"]').click();
+    await retry.waitFor();
+    assert.equal(await page.getByText("Yacine Benali").count(), 0);
     await page.context().close();
   });
 }

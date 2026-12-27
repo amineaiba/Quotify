@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { endSession, hasSession, onSessionEnded, startSession } from "./api";
 import { authApi } from "./auth";
@@ -15,13 +16,21 @@ type AuthState = {
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [isAuthenticated, setIsAuthenticated] = useState(hasSession);
   const [hasLoggedOut, setHasLoggedOut] = useState(false);
 
   useEffect(() => onSessionEnded(() => setIsAuthenticated(false)), []);
 
+  // The next account on this device must not see this one's data.
+  useEffect(() => {
+    if (!isAuthenticated) queryClient.clear();
+  }, [isAuthenticated, queryClient]);
+
   async function login(email: string, password: string) {
     startSession(await authApi.login(email, password));
+    // Again here: a save still running at logout can write to the cache after it was cleared.
+    queryClient.clear();
     setHasLoggedOut(false);
     setIsAuthenticated(true);
   }
