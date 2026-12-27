@@ -45,3 +45,30 @@ class CatalogItemWrite(BaseModel):
 
 class CatalogItemDetail(CatalogItemOut):
     tiers: list[CatalogItemTierOut]
+
+
+class ImportItem(BaseModel):
+    name: str
+    unit: str
+    tiers: list[CatalogItemTierIn]
+
+
+class ImportChange(ImportItem):
+    before: ImportItem
+
+
+class ImportRowError(BaseModel):
+    line: int
+    code: str
+
+
+class ImportPreview(BaseModel):
+    new: list[ImportItem]
+    changed: list[ImportChange]
+    unchanged: int
+    errors: list[ImportRowError]
+
+
+class ImportResult(BaseModel):
+    added: int
+    changed: int

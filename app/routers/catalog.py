@@ -1,12 +1,22 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile, status
+from google.genai.errors import APIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.users import current_active_business
+from app.core.exceptions import BadImportFile
 from app.db.session import get_session
 from app.models.business import Business
-from app.schemas.catalog import CatalogItemDetail, CatalogItemOut, CatalogItemWrite, SearchRequest
+from app.schemas.catalog import (
+    CatalogItemDetail,
+    CatalogItemOut,
+    CatalogItemWrite,
+    ImportPreview,
+    ImportResult,
+    SearchRequest,
+)
 from app.services.catalog import (
     create_item,
     delete_item,
@@ -15,6 +25,7 @@ from app.services.catalog import (
     search_catalog,
     update_item,
 )
+from app.services.catalog_csv import MAX_BYTES, compare_csv, export_csv, import_csv
 
 router = APIRouter()
 
@@ -82,3 +93,42 @@ async def delete_catalog_item(
     deleted = await delete_item(session, business.id, item_id)
     if not deleted:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+
+
+@router.get("/export")
+async def export_catalog(
+    business: Business = Depends(current_active_business),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    return Response(
+        await export_csv(session, business.id),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="prices.csv"'},
+    )
+
+
+@router.post("/import/preview", response_model=ImportPreview)
+async def preview_import(
+    file: UploadFile,
+    business: Business = Depends(current_active_business),
+    session: AsyncSession = Depends(get_session),
+) -> ImportPreview:
+    try:
+        preview, _ = await compare_csv(session, business.id, await file.read(MAX_BYTES + 1))
+    except BadImportFile as error:
+        raise HTTPException(422, error.code) from error
+    return preview
+
+
+@router.post("/import", response_model=ImportResult)
+async def save_import(
+    file: UploadFile,
+    business: Business = Depends(current_active_business),
+    session: AsyncSession = Depends(get_session),
+) -> ImportResult:
+    try:
+        return await import_csv(session, business.id, await file.read(MAX_BYTES + 1))
+    except BadImportFile as error:
+        raise HTTPException(422, error.code) from error
+    except (APIError, httpx.HTTPError) as error:
+        raise HTTPException(503, "embedding_failed") from error
