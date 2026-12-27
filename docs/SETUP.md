@@ -86,6 +86,7 @@ SHOTS=1 npm run e2e    # redoes docs/screenshots
 
 They call the real Gemini API, so they run by hand. They need `.env` and the database.
 Each one creates its own fake business and deletes it after.
+`multi_turn_eval` takes about 3 minutes, because it stays under the free limit of 15 calls a minute.
 
 ```bash
 uv run python -m evals.confirm_order_eval

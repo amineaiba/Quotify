@@ -1,8 +1,10 @@
 # Run:  uv run python -m evals.multi_turn_eval
 #
 # Whole chats on the real Gemini API: what is sent, what waits for the owner, and
-# what "ok" orders. Run by hand, not in CI. Only the WhatsApp send is faked. It
-# seeds its own business and catalog, and deletes both after the run.
+# what "ok" orders. Takes about 3 minutes: the free tier allows some 15 model
+# calls a minute, so there is a pause before each one. Run by hand, not in CI.
+# Only the WhatsApp send is faked. It seeds its own business and catalog, and
+# deletes both after the run.
 
 import asyncio
 import logging
@@ -10,7 +12,6 @@ import sys
 import time
 import uuid
 from collections.abc import Callable
-from contextvars import ContextVar
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 
@@ -34,8 +35,8 @@ CATALOG = [
 ]
 
 
-# Each case runs in its own task, so each one sees only its own calls.
-TOOL_CALLS: ContextVar[list[str]] = ContextVar("TOOL_CALLS")
+SECONDS_BETWEEN_CALLS = 4.5
+TOOL_CALLS: list[str] = []
 SENT: dict[str, str] = {}
 
 real_dispatch = app.agent.graph.dispatch
@@ -51,14 +52,15 @@ async def recorded_dispatch(session, name, args, *ids) -> dict:
     shown = (
         [item["name"] for item in result["items"]] if name == "search_catalog" else result
     )
-    TOOL_CALLS.get().append(f"{name}({args}) -> {shown}")
+    TOOL_CALLS.append(f"{name}({args}) -> {shown}")
     return result
 
 
 async def patient_generate(**kwargs):
-    """The free tier allows few requests a minute, so wait and try again."""
+    """Waits before each call, and tries again when the limit is still reached."""
+    await asyncio.sleep(SECONDS_BETWEEN_CALLS)
     if (kwargs["contents"][-1].parts[0].text or "").startswith("[Automatic check"):
-        TOOL_CALLS.get().append("--- the code check asked for a repair ---")
+        TOOL_CALLS.append("--- the code check asked for a repair ---")
     for wait in (5, 15, 30, None):
         try:
             return await real_client().aio.models.generate_content(**kwargs)
@@ -113,6 +115,12 @@ CASES = [
         "order of 3 000 DA",
     ),
     (
+        "Arabic letters, item added later",
+        ["سلام، شحال 500 فلاير A5؟", "زيد 200 كارت فيزيت", "واه مليح، أكد الطلب"],
+        orders(11100),
+        "order of 11 100 DA",
+    ),
+    (
         "delivery",
         ["Bonjour, est-ce que vous livrez à Oran, et sous combien de jours ?"],
         held_for_owner,
@@ -122,11 +130,8 @@ CASES = [
 
 
 async def run_case(business_id: uuid.UUID, case: tuple) -> bool:
-    """Prints the whole chat at once, because the cases run together."""
     name, messages, check, expected = case
     out = [f"\n=== {name} ==="]
-    calls: list[str] = []
-    TOOL_CALLS.set(calls)
     result = Result()
     async with async_session_factory() as session:
         business = await session.get(Business, business_id)
@@ -134,7 +139,7 @@ async def run_case(business_id: uuid.UUID, case: tuple) -> bool:
 
     for text in messages:
         out.append(f"client: {text}")
-        calls.clear()
+        TOOL_CALLS.clear()
         async with async_session_factory() as session:
             message = await save_message(session, conversation_id, Sender.client, text)
         await webhook._reply_to_message(
@@ -145,7 +150,7 @@ async def run_case(business_id: uuid.UUID, case: tuple) -> bool:
             to_number=str(conversation_id),
             session_factory=async_session_factory,
         )
-        out += [f"  tool: {call}" for call in calls]
+        out += [f"  tool: {call}" for call in TOOL_CALLS]
         async with async_session_factory() as session:
             quotes = list(
                 await session.scalars(
@@ -190,7 +195,7 @@ async def main() -> bool:
     async with async_session_factory() as session:
         business_id = (await seed_business_and_catalog(session, CATALOG)).id
     try:
-        passed = await asyncio.gather(*(run_case(business_id, case) for case in CASES))
+        passed = [await run_case(business_id, case) for case in CASES]
     finally:
         async with async_session_factory() as session:
             await session.delete(await session.get(Business, business_id))
