@@ -100,6 +100,9 @@
   button:not(:disabled) {
     cursor: pointer;
   }
+  button:not(:disabled, [aria-disabled="true"]):active {
+    opacity: 0.8;
+  }
 }
 
 /* A page of the quote book: stub, perforation, page, then the pink and yellow copies behind. */
@@ -158,6 +161,54 @@
     flex: 1;
     background: repeating-linear-gradient(#0000 0 64px, var(--line) 64px 65px);
   }
+  /* A short message: a strip torn from the book, its stub in the color of the result. */
+  .toasts {
+    --bars: 0rem;
+    position: fixed;
+    z-index: 20;
+    inset-inline: 1rem;
+    bottom: calc(var(--bars) + 0.75rem + env(safe-area-inset-bottom));
+    display: grid;
+    justify-items: center;
+    pointer-events: none;
+  }
+  .toast {
+    display: flex;
+    align-items: center;
+    max-width: min(28rem, 100%);
+    min-height: 3.25rem;
+    border-radius: 4px;
+    background: var(--surface);
+    filter: drop-shadow(0 0 1px var(--line-strong)) drop-shadow(0 8px 16px var(--shade));
+    pointer-events: auto;
+  }
+  .toast-stub {
+    --edge: 100%;
+    display: grid;
+    place-items: center;
+    align-self: stretch;
+    flex-shrink: 0;
+    width: 2.75rem;
+    border-start-start-radius: 4px;
+    border-end-start-radius: 4px;
+    mask: radial-gradient(circle at var(--edge) 50%, #0000 3px, #000 3.5px) 0 50% / 100% 13px round;
+  }
+  [dir="rtl"] .toast-stub {
+    --edge: 0%;
+  }
+  /* On phones it clears the bottom bar, and the Review buttons with their hint above them. */
+  @media (width < 64rem) {
+    :root:has([data-bar="nav"]) .toasts {
+      --bars: 4rem;
+    }
+    :root:has([data-bar="actions"]) .toasts {
+      --bars: 8.5rem;
+    }
+    :root:has([data-bar="actions"] p:not(:empty)) .toasts {
+      --bars: 11.5rem;
+    }
+  }
+
   /* Sent: the page tears off the stub, the copies stay in the book. */
   .slip-page.torn {
     visibility: hidden;
@@ -165,12 +216,22 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .toast {
+    animation: toast-in 0.22s ease-out;
+  }
   .slip-page.torn {
     --dir: 1;
     animation: tear-off 0.85s cubic-bezier(0.5, 0, 0.75, 0.3) forwards;
   }
   [dir="rtl"] .slip-page.torn {
     --dir: -1;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
   }
 }
 

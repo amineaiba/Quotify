@@ -17,7 +17,7 @@ export function Loading() {
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="mx-auto flex max-w-sm flex-col items-center gap-2 py-16 text-center">
-      <h2 className="text-xl font-semibold">{title}</h2>
+      <h2 tabIndex={-1} className="text-xl font-semibold">{title}</h2>
       <div className="text-ink-2">{children}</div>
     </div>
   );

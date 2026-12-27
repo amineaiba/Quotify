@@ -5,7 +5,7 @@ import { ar } from "./ar";
 import { en } from "./en";
 import { fr, type Dictionary } from "./fr";
 
-const DICTIONARIES = { fr, ar, en };
+export const DICTIONARIES = { fr, ar, en };
 export type Lang = keyof typeof DICTIONARIES;
 
 const STORAGE_KEY = "quotify-lang";
@@ -31,6 +31,8 @@ function errorText(error: unknown, { errors }: Dictionary) {
   if (error.status === 0) return errors.network;
   if (error.detail === "LOGIN_BAD_CREDENTIALS") return errors.badCredentials;
   if (error.detail === "REGISTER_USER_ALREADY_EXISTS") return errors.emailTaken;
+  if (error.status === 401) return errors.signedOut;
+  if (error.status === 404) return errors.gone;
   if (error.status === 409) return errors.alreadyReviewed;
   if (error.detail === "message_total_mismatch") return errors.totalMismatch;
   return errors.unknown;

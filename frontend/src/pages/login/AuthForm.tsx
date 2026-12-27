@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "../../components/Button";
+import { useToast } from "../../components/Toast";
 import { useAuth } from "../../lib/AuthContext";
 import { useI18n } from "../../lib/i18n/I18nContext";
 import { inputClass } from "../../lib/styles";
@@ -12,9 +13,11 @@ export function AuthForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const { login, register } = useAuth();
+  const toast = useToast();
 
   const mutation = useMutation({
     mutationFn: () => (isSignup ? register({ name, email, password }) : login(email, password)),
+    onSuccess: () => toast({ text: isSignup ? t.auth.signedUp(name) : t.auth.signedIn }),
   });
   const action = isSignup ? t.auth.signUp : t.auth.signIn;
 
@@ -69,8 +72,8 @@ export function AuthForm() {
         <p role="alert" className="text-sm font-medium text-alert empty:hidden">
           {mutation.error && errorText(mutation.error)}
         </p>
-        <Button type="submit" variant="primary" disabled={mutation.isPending}>
-          {mutation.isPending ? t.common.loading : action}
+        <Button type="submit" variant="primary" pending={mutation.isPending && t.common.loading}>
+          {action}
         </Button>
       </form>
       <p className="flex flex-wrap items-center justify-between gap-x-3 border-t border-line pt-2 text-ink-3">

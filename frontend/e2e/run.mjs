@@ -5,7 +5,7 @@ import { flows } from "./flows.mjs";
 import { API, APP, close, open, passed, WEB_PORT } from "./helpers.mjs";
 import { session } from "./session.mjs";
 import { screenshots } from "./shots.mjs";
-import { errorState, sweeps } from "./sweeps.mjs";
+import { errorState, failedActions, sweeps } from "./sweeps.mjs";
 
 const frontend = new URL("..", import.meta.url).pathname;
 const root = new URL("../..", import.meta.url).pathname;
@@ -62,6 +62,7 @@ try {
   const results = await Promise.allSettled([flows(), sweeps()]);
   for (const result of results) if (result.status === "rejected") throw result.reason;
   await errorState();
+  await failedActions();
   // A fresh browser: many dev-server pages run Chromium out of resources.
   await close();
   await open();

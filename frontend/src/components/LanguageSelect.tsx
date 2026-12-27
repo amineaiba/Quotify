@@ -6,14 +6,18 @@ const LANGUAGES: { value: Lang; name: string }[] = [
   { value: "en", name: "English" },
 ];
 
-export function LanguageSelect() {
+export function LanguageSelect({ onChange }: { onChange?: (lang: Lang) => void }) {
   const { lang, setLang, t } = useI18n();
   return (
     <label className="flex min-h-11 items-center gap-2 rounded-lg ps-3 text-[15px] text-ink-2">
       {t.settings.language}
       <select
         value={lang}
-        onChange={(e) => setLang(e.target.value as Lang)}
+        onChange={(e) => {
+          const next = e.target.value as Lang;
+          setLang(next);
+          onChange?.(next);
+        }}
         className="ms-auto min-h-11 rounded-lg bg-transparent px-2 font-medium text-ink"
       >
         {LANGUAGES.map(({ value, name }) => (
