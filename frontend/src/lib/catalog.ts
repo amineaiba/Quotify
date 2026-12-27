@@ -19,6 +19,15 @@ export type CatalogItemInput = {
   tiers: { min_qty: number; unit_price: number }[];
 };
 
+export type ImportItem = CatalogItemInput;
+
+export type ImportPreview = {
+  new: ImportItem[];
+  changed: (ImportItem & { before: ImportItem })[];
+  unchanged: number;
+  errors: { line: number; code: string }[];
+};
+
 export const CATALOG_KEY = ["catalog-items"];
 
 export const catalogApi = {
@@ -27,4 +36,8 @@ export const catalogApi = {
   update: (id: string, item: CatalogItemInput) =>
     api.put<CatalogItem>(`/api/v1/catalog/items/${id}`, item),
   remove: (id: string) => api.delete<void>(`/api/v1/catalog/items/${id}`),
+  export: () => api.getFile("/api/v1/catalog/export"),
+  previewImport: (file: File) => api.postFile<ImportPreview>("/api/v1/catalog/import/preview", file),
+  import: (file: File) =>
+    api.postFile<{ added: number; changed: number }>("/api/v1/catalog/import", file),
 };

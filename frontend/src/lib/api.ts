@@ -36,17 +36,23 @@ async function send(path: string, init: RequestInit): Promise<Response> {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function sendAuthed(path: string, init?: RequestInit): Promise<Response> {
   const res = await send(path, {
     ...init,
     headers: {
-      "Content-Type": "application/json",
+      // The browser writes the header of a file upload itself, with its boundary.
+      ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       ...init?.headers,
     },
   });
 
   if (!res.ok) throw new ApiError(res.status, await parseErrorDetail(res));
+  return res;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await sendAuthed(path, init);
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
@@ -65,6 +71,12 @@ async function requestForm<T>(path: string, fields: Record<string, string>): Pro
 
 export const api = {
   get: <T>(path: string) => request<T>(path),
+  getFile: async (path: string) => (await sendAuthed(path)).blob(),
+  postFile: <T>(path: string, file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    return request<T>(path, { method: "POST", body });
+  },
   post: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined }),
   postForm: <T>(path: string, fields: Record<string, string>) => requestForm<T>(path, fields),

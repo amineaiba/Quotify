@@ -183,7 +183,8 @@ async def import_csv(session: AsyncSession, business_id: uuid.UUID, data: bytes)
 
     # Every new or renamed name in one go, before anything is written.
     names = [w.name for w, old in writes if old is None or _clean(old.name) != w.name]
-    vectors = dict(zip(names, await embed(names, "RETRIEVAL_DOCUMENT"), strict=True)) if names else {}
+    embedded = await embed(names, "RETRIEVAL_DOCUMENT") if names else []
+    vectors = dict(zip(names, embedded, strict=True))
 
     for write, item in writes:
         if item is None:
