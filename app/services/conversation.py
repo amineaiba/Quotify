@@ -1,14 +1,13 @@
 import uuid
-from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.models.business import Business, Client
 from app.models.conversation import Channel, Conversation, Message, Sender
-from app.models.quote import Quote, QuoteStatus
+from app.models.quote import HAS_PRICE_LINES, Quote, QuoteStatus
 
 
 async def get_business_by_whatsapp_phone_number_id(
@@ -117,34 +116,37 @@ async def get_conversation_for_business(
     return result.scalar_one_or_none()
 
 
-async def get_latest_quote(
-    session: AsyncSession,
-    conversation_id: uuid.UUID,
-    status: QuoteStatus | Sequence[QuoteStatus] | None = None,
-) -> Quote | None:
-    stmt = select(Quote).where(Quote.conversation_id == conversation_id)
-    if isinstance(status, QuoteStatus):
-        stmt = stmt.where(Quote.status == status)
-    elif status is not None:
-        stmt = stmt.where(Quote.status.in_(status))
-    stmt = stmt.order_by(Quote.created_at.desc(), Quote.id.desc()).limit(1)
-    result = await session.execute(stmt)
-    return result.scalar_one_or_none()
+def _shown_quotes():
+    """Per conversation, rank 1 is the quote to show: the held reply if any, else the
+    latest priced quote. `was_quoted` says whether a priced quote was ever sent."""
+    sent = Quote.status.in_((QuoteStatus.auto_sent, QuoteStatus.approved))
+    ranked = (
+        select(
+            Quote,
+            func.row_number()
+            .over(
+                partition_by=Quote.conversation_id,
+                order_by=(
+                    (Quote.status == QuoteStatus.pending).desc(),
+                    Quote.created_at.desc(),
+                    Quote.id.desc(),
+                ),
+            )
+            .label("rn"),
+            func.bool_or(and_(sent, HAS_PRICE_LINES))
+            .over(partition_by=Quote.conversation_id)
+            .label("was_quoted"),
+        )
+        .where(or_(Quote.status == QuoteStatus.pending, HAS_PRICE_LINES))
+        .subquery()
+    )
+    return ranked, aliased(Quote, ranked)
 
 
-def derive_conversation_status(latest_quote: Quote | None) -> str:
-    """Inbox badge for a conversation, from its latest quote.
-
-    No quote yet, or one with no priced lines (a clarifying question, an
-    out-of-catalog item) -> "attention". Auto-sent quotes -> "auto_sent".
-    Anything else (pending, or the not-yet-reachable approved/rejected)
-    -> "held".
-    """
-    if latest_quote is None or not latest_quote.lines:
-        return "attention"
-    if latest_quote.status == "auto_sent":
-        return "auto_sent"
-    return "held"
+def _conversation_status(quote: Quote | None, was_quoted: bool | None) -> str:
+    if quote is not None and quote.status == QuoteStatus.pending:
+        return "held"
+    return "quoted" if was_quoted else "open"
 
 
 @dataclass
@@ -153,6 +155,7 @@ class ConversationSummaryRow:
     client: Client
     last_message: Message | None
     latest_quote: Quote | None
+    status: str
 
 
 async def list_conversations(
@@ -160,7 +163,7 @@ async def list_conversations(
 ) -> list[ConversationSummaryRow]:
     """One conversation per row, newest thread first.
 
-    Latest message and latest quote per conversation come from the same
+    Latest message and shown quote per conversation come from the same
     query (a window function each, not a subquery per row) rather than
     N+1 lookups.
     """
@@ -171,15 +174,10 @@ async def list_conversations(
     message_rank = select(Message, message_row_number.label("rn")).subquery()
     latest_message = aliased(Message, message_rank)
 
-    quote_order = (Quote.created_at.desc(), Quote.id.desc())
-    quote_row_number = func.row_number().over(
-        partition_by=Quote.conversation_id, order_by=quote_order
-    )
-    quote_rank = select(Quote, quote_row_number.label("rn")).subquery()
-    latest_quote = aliased(Quote, quote_rank)
+    quote_rank, latest_quote = _shown_quotes()
 
     stmt = (
-        select(Conversation, Client, latest_message, latest_quote)
+        select(Conversation, Client, latest_message, latest_quote, quote_rank.c.was_quoted)
         .join(Client, Client.id == Conversation.client_id)
         .outerjoin(
             latest_message,
@@ -194,8 +192,14 @@ async def list_conversations(
     )
     result = await session.execute(stmt)
     return [
-        ConversationSummaryRow(conversation=conv, client=cl, last_message=msg, latest_quote=quote)
-        for conv, cl, msg, quote in result.all()
+        ConversationSummaryRow(
+            conversation=conv,
+            client=cl,
+            last_message=msg,
+            latest_quote=quote,
+            status=_conversation_status(quote, was_quoted),
+        )
+        for conv, cl, msg, quote, was_quoted in result.all()
     ]
 
 
@@ -205,6 +209,7 @@ class ConversationThread:
     client: Client
     messages: list[Message]
     latest_quote: Quote | None
+    status: str
 
 
 async def get_conversation_thread(
@@ -216,7 +221,16 @@ async def get_conversation_thread(
 
     client = await session.get(Client, conversation.client_id)
     messages = await get_conversation_history(session, conversation_id)
-    latest_quote = await get_latest_quote(session, conversation_id)
+    quote_rank, shown = _shown_quotes()
+    stmt = select(shown, quote_rank.c.was_quoted).where(
+        quote_rank.c.conversation_id == conversation_id, quote_rank.c.rn == 1
+    )
+    row = (await session.execute(stmt)).first()
+    latest_quote, was_quoted = row if row else (None, False)
     return ConversationThread(
-        conversation=conversation, client=client, messages=messages, latest_quote=latest_quote
+        conversation=conversation,
+        client=client,
+        messages=messages,
+        latest_quote=latest_quote,
+        status=_conversation_status(latest_quote, was_quoted),
     )
