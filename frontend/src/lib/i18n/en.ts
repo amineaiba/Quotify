@@ -42,7 +42,7 @@ export const en: Dictionary = {
     loadFailed: "Can't show this page",
     close: "Close",
     undo: "Undo",
-    unsaved: "Leave? What you typed will be lost.",
+    unsaved: { title: "Leave?", text: "What you typed will be lost.", yes: "Leave", no: "Stay" },
     itemSaved: (name) => `"${name}" saved`,
   },
   errors: {
@@ -170,7 +170,8 @@ export const en: Dictionary = {
     sending: "Sending…",
     reject: "Reject",
     rejecting: "Rejecting…",
-    confirmReject: (name) => `Reject the reply to ${name}? They will get nothing.`,
+    rejectTitle: (name) => `Reject the reply to ${name}?`,
+    rejectText: "The client will get nothing.",
     missingPrice: "Put a price on every line.",
     missingTotal: (total) => `Write the total of ${total} in the message to send it.`,
     emptyMessage: "Write a message to send it.",

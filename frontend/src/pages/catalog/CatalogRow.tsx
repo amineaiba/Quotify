@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { Button } from "../../components/Button";
+import { useConfirm } from "../../components/Confirm";
 import { useToast } from "../../components/Toast";
 import { CATALOG_KEY, catalogApi, type CatalogItem } from "../../lib/catalog";
 import { formatNumber } from "../../lib/format";
@@ -18,6 +19,7 @@ type CatalogRowProps = {
 export function CatalogRow({ item, mark, onEdit, onUndo }: CatalogRowProps) {
   const { t, price, errorText } = useI18n();
   const toast = useToast();
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const row = useRef<HTMLLIElement>(null);
   const tiers = [...item.tiers].sort((a, b) => a.min_qty - b.min_qty);
@@ -52,6 +54,10 @@ export function CatalogRow({ item, mark, onEdit, onUndo }: CatalogRowProps) {
     },
   });
 
+  async function askRemove() {
+    if (await confirm({ title: t.catalog.confirmRemove(item.name), yes: t.catalog.remove })) remove.mutate();
+  }
+
   return (
     <li
       ref={row}
@@ -82,7 +88,7 @@ export function CatalogRow({ item, mark, onEdit, onUndo }: CatalogRowProps) {
           size="sm"
           className="flex-1 text-alert md:flex-none"
           pending={remove.isPending && t.catalog.removing}
-          onClick={() => window.confirm(t.catalog.confirmRemove(item.name)) && remove.mutate()}
+          onClick={askRemove}
         >
           {t.catalog.remove}
         </Button>

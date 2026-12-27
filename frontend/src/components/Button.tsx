@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes } from "react";
 import { Link, type LinkProps } from "react-router-dom";
 
-type Variant = "primary" | "secondary";
+type Variant = "primary" | "secondary" | "danger";
 type Size = "sm" | "md";
 
 const BASE =
@@ -10,6 +10,7 @@ const BASE =
 const VARIANT_CLASSES: Record<Variant, string> = {
   primary:
     "border-accent bg-accent text-accent-on font-semibold not-disabled:hover:bg-accent-deep not-disabled:hover:border-accent-deep aria-busy:bg-accent-deep",
+  danger: "border-alert bg-alert text-surface font-semibold not-disabled:hover:brightness-90",
   secondary: "border-line-strong bg-transparent font-medium not-disabled:hover:bg-surface-2 aria-busy:bg-surface-2",
 };
 

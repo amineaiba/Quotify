@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import App from "./App.tsx";
+import { ConfirmProvider } from "./components/Confirm.tsx";
 import { ToastProvider } from "./components/Toast.tsx";
 import "./index.css";
 import { AuthProvider } from "./lib/AuthContext.tsx";
@@ -18,7 +19,16 @@ const queryClient = new QueryClient({
 });
 
 // A data router, because only that one can hold a navigation (see useUnsavedGuard).
-const router = createBrowserRouter([{ path: "*", element: <App /> }]);
+const router = createBrowserRouter([
+  {
+    path: "*",
+    element: (
+      <ConfirmProvider>
+        <App />
+      </ConfirmProvider>
+    ),
+  },
+]);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -1,22 +1,30 @@
 import { useEffect } from "react";
 import { useBlocker } from "react-router-dom";
+import { useConfirm } from "../components/Confirm";
 import { useI18n } from "./i18n/I18nContext";
 
 /**
  * Asks before typed text is lost: links, browser back, reload and closing the tab.
- * Call the returned function before closing the form in any other way.
+ * Await the returned function before closing the form in any other way.
  */
 export function useUnsavedGuard(unsaved: boolean) {
   const { t } = useI18n();
+  const confirm = useConfirm();
   const question = t.common.unsaved;
   const blocker = useBlocker(unsaved);
 
   useEffect(() => {
     if (blocker.state !== "blocked") return;
-    // The timeout lets the router finish undoing a browser "back" first.
-    if (window.confirm(question)) setTimeout(blocker.proceed);
-    else blocker.reset();
-  }, [blocker, question]);
+    let current = true;
+    confirm(question).then((leave) => {
+      if (!current) return;
+      if (leave) blocker.proceed();
+      else blocker.reset();
+    });
+    return () => {
+      current = false;
+    };
+  }, [blocker, confirm, question]);
 
   useEffect(() => {
     if (!unsaved) return;
@@ -25,5 +33,5 @@ export function useUnsavedGuard(unsaved: boolean) {
     return () => window.removeEventListener("beforeunload", ask);
   }, [unsaved]);
 
-  return () => !unsaved || window.confirm(question);
+  return async () => !unsaved || confirm(question);
 }

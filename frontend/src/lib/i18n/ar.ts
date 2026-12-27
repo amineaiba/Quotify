@@ -42,7 +42,7 @@ export const ar: Dictionary = {
     loadFailed: "تعذّر عرض هذه الصفحة",
     close: "إغلاق",
     undo: "تراجع",
-    unsaved: "هل تغادر؟ سيضيع ما كتبته.",
+    unsaved: { title: "هل تغادر؟", text: "سيضيع ما كتبته.", yes: "مغادرة", no: "البقاء" },
     itemSaved: (name) => `تم حفظ «${name}»`,
   },
   errors: {
@@ -173,7 +173,8 @@ export const ar: Dictionary = {
     sending: "جارٍ الإرسال…",
     reject: "رفض",
     rejecting: "جارٍ الرفض…",
-    confirmReject: (name) => `هل ترفض الرد على ${name}؟ لن يصل أي شيء إلى الزبون.`,
+    rejectTitle: (name) => `هل ترفض الرد على ${name}؟`,
+    rejectText: "لن يصل أي شيء إلى الزبون.",
     missingPrice: "ضع سعرًا لكل سطر.",
     missingTotal: (total) => `اكتب المجموع ${total} في الرسالة لتتمكن من إرسالها.`,
     emptyMessage: "اكتب رسالة لتتمكن من إرسالها.",

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "../../components/Button";
+import { useConfirm } from "../../components/Confirm";
 import { Slip } from "../../components/Slip";
 import { useToast } from "../../components/Toast";
 import { hasAmount, updateAmounts } from "../../lib/amounts";
@@ -18,6 +19,7 @@ export function HeldReply({ reply, onDone }: HeldReplyProps) {
   const { t, price, dateTime, errorText } = useI18n();
   const queryClient = useQueryClient();
   const toast = useToast();
+  const confirm = useConfirm();
   const hasPrice = reply.lines.length > 0;
   const clientName = reply.client.name ?? `\u2068${reply.client.phone_number}\u2069`;
 
@@ -56,6 +58,13 @@ export function HeldReply({ reply, onDone }: HeldReplyProps) {
     mutationFn: () => quotesApi.reject(reply.id),
     onSuccess: () => finish(t.review.rejected(clientName)),
   });
+
+  async function askReject() {
+    const { rejectTitle, rejectText, reject: yes } = t.review;
+    if (!(await confirm({ title: rejectTitle(clientName), text: rejectText, yes }))) return;
+    approve.reset();
+    reject.mutate();
+  }
 
   const sending = approve.isPending || approve.isSuccess;
   const rejecting = reject.isPending || reject.isSuccess;
@@ -150,11 +159,7 @@ export function HeldReply({ reply, onDone }: HeldReplyProps) {
           <Button
             disabled={sending}
             pending={rejecting && t.review.rejecting}
-            onClick={() => {
-              if (!window.confirm(t.review.confirmReject(clientName))) return;
-              approve.reset();
-              reject.mutate();
-            }}
+            onClick={askReject}
           >
             {t.review.reject}
           </Button>

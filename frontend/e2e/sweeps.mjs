@@ -99,8 +99,6 @@ export async function errorState() {
 export async function failedActions() {
   await scenario("a failed action says why, and typed text is kept", async () => {
     const page = await newPage(PHONE);
-    let answer = "dismiss";
-    page.on("dialog", (dialog) => dialog[answer]());
     await login(page);
     await page.locator('nav a[href="/catalog"]').click();
     const failWrites = (route) => (route.request().method() === "GET" ? route.continue() : route.abort());
@@ -115,18 +113,18 @@ export async function failedActions() {
     await dialog.getByRole("alert").filter({ hasText: "Pas de connexion" }).waitFor();
 
     for (const leave of [() => name.press("Escape"), () => page.goBack()]) {
-      const asked = page.waitForEvent("dialog");
       await leave();
-      await asked;
+      await page.getByRole("button", { name: "Rester" }).click();
       assert.equal(await name.inputValue(), "Nom changé");
       assert.match(page.url(), /catalog$/);
     }
-    answer = "accept";
     await dialog.getByRole("button", { name: "Annuler" }).click();
+    await page.getByRole("button", { name: "Quitter" }).click();
     await dialog.waitFor({ state: "detached" });
     assert.equal(await page.evaluate(() => document.activeElement.textContent), "Modifier");
 
     await row.getByRole("button", { name: "Supprimer" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
     await row.getByRole("alert").filter({ hasText: "Pas de connexion" }).waitFor();
     await page.context().close();
   });

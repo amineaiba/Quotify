@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../components/Button";
 import type { CatalogItem, CatalogItemInput } from "../../lib/catalog";
 import { useI18n } from "../../lib/i18n/I18nContext";
-import { inputClass } from "../../lib/styles";
+import { inputClass, sheetClass } from "../../lib/styles";
 import { useUnsavedGuard } from "../../lib/useUnsavedGuard";
 import { TierFields, type TierRow } from "./TierFields";
 
@@ -22,7 +22,6 @@ function toRows(item: CatalogItem | null): TierRow[] {
     .map((tier) => ({ min_qty: String(tier.min_qty), unit_price: String(tier.unit_price) }));
 }
 
-/** A sheet from the bottom on phones, a centered dialog on larger screens. */
 export function CatalogItemDialog({ item, isSaving, errorMessage, onCancel, onSave }: DialogProps) {
   const { t } = useI18n();
   const [name, setName] = useState(item?.name ?? "");
@@ -41,8 +40,8 @@ export function CatalogItemDialog({ item, isSaving, errorMessage, onCancel, onSa
     return () => el?.close();
   }, []);
 
-  function leave() {
-    if (!isSaving && canLeave()) onCancel();
+  async function leave() {
+    if (!isSaving && (await canLeave())) onCancel();
   }
 
   function submit(e: FormEvent) {
@@ -70,7 +69,7 @@ export function CatalogItemDialog({ item, isSaving, errorMessage, onCancel, onSa
         leave();
       }}
       aria-labelledby="item-title"
-      className="mx-auto mt-auto mb-0 max-h-[92dvh] w-full max-w-lg rounded-t-2xl bg-surface text-ink shadow-soft backdrop:bg-black/50 sm:mb-auto sm:rounded-2xl"
+      className={sheetClass}
     >
       <form onSubmit={submit} className="flex flex-col gap-4 p-5 pb-0">
         <h2 id="item-title" className="text-xl font-semibold">

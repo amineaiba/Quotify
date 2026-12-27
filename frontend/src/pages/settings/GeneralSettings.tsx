@@ -72,8 +72,8 @@ export function GeneralSettings({ me, theme, onToggleTheme }: { me: Me } & Theme
           <Knob on={theme === "dark"} />
         </button>
       </div>
-      <Button className="w-fit" onClick={() => {
-          if (!canLeave()) return;
+      <Button className="w-fit" onClick={async () => {
+          if (!(await canLeave())) return;
           logout();
           toast({ text: t.auth.signedOut });
         }}

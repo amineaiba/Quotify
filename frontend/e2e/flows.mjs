@@ -165,18 +165,21 @@ export async function flows() {
     const focused = () => phone.evaluate(() => document.activeElement.textContent);
     assert.equal(await focused(), "Modifier");
 
-    let question;
+    const ask = phone.getByRole("alertdialog", { name: "Supprimer « Affiche A2 » ?" });
+    await item.getByRole("button", { name: "Supprimer" }).click();
+    await ask.waitFor();
+    assert.equal(await focused(), "Annuler");
+    await phone.keyboard.press("Escape");
+    await ask.waitFor({ state: "hidden" });
+    assert.equal(await focused(), "Supprimer");
+
     const remove = async () => {
-      phone.once("dialog", (confirm) => {
-        question = confirm.message();
-        confirm.accept();
-      });
       await item.getByRole("button", { name: "Supprimer" }).click();
+      await ask.getByRole("button", { name: "Supprimer" }).click();
       await item.waitFor({ state: "detached" });
       await message("« Affiche A2 » supprimé");
     };
     await remove();
-    assert.match(question, /Affiche A2/);
     assert.equal(await focused(), "Modifier");
     const toast = await phone.locator(".toast").boundingBox();
     const bar = await phone.locator('[data-bar="nav"]').boundingBox();
