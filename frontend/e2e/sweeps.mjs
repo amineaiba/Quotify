@@ -64,11 +64,27 @@ async function sweep(viewport, lang) {
   await page.context().close();
 }
 
+/** A long question in the shared dialog, on the narrowest phone. Given up, so nothing is stored. */
+async function sweepDialog(lang) {
+  const page = await newPage({ width: 360, height: 780 }, { lang });
+  await login(page);
+  const api = await apiClient();
+  const order = (await api("/api/v1/orders")).data.find((o) => o.client.name === "Yacine Benali");
+  await move(page, `/orders/${order.id}`);
+  await page.locator("article button.text-alert").click();
+  await page.getByRole("alertdialog").waitFor();
+  assert.deepEqual(await page.evaluate(overflow), [], `confirm dialog (${lang}) overflows`);
+  await page.context().close();
+}
+
 /** One size at a time: more dev-server pages at once run Chromium out of resources. */
 export async function sweeps() {
   await sweep({ width: 360, height: 780 }, "fr");
   await sweep(PHONE, "ar");
   await sweep(LARGE, "fr");
+  await scenario("an open confirm dialog fits at 360px (fr, ar, en)", async () => {
+    for (const lang of ["fr", "ar", "en"]) await sweepDialog(lang);
+  });
 }
 
 /** Its own browsers: the failed requests log console errors on purpose. */
