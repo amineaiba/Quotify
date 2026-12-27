@@ -25,8 +25,8 @@ export async function scenario(name, run) {
 }
 
 /** A new browser with its own storage. `problems` collects console errors. */
-export async function newPage(viewport, { lang, scale = 1 } = {}) {
-  const context = await browser.newContext({ viewport, deviceScaleFactor: scale, timezoneId: "Africa/Algiers" });
+export async function newPage(viewport, { lang, scale = 1, touch = false } = {}) {
+  const context = await browser.newContext({ viewport, deviceScaleFactor: scale, isMobile: touch, hasTouch: touch, timezoneId: "Africa/Algiers" });
   context.setDefaultTimeout(6000);
   if (lang) await context.addInitScript((value) => localStorage.setItem("quotify-lang", value), lang);
   const page = await context.newPage();

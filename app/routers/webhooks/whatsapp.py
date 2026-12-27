@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime
 
 import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
@@ -11,13 +12,14 @@ from app.core.rate_limit import is_rate_limited
 from app.db.session import get_session, get_session_factory
 from app.meta.signature import verify_signature
 from app.models.business import AgentMode, Business
-from app.models.conversation import Channel, Sender
+from app.models.conversation import Channel, Conversation, Sender
 from app.models.quote import HoldReason, QuoteStatus
 from app.services.conversation import (
     get_business_by_whatsapp_phone_number_id,
     get_conversation_history,
     get_or_create_client,
     get_or_create_conversation,
+    lock_conversation,
     message_exists,
     save_message,
 )
@@ -76,7 +78,7 @@ async def receive_webhook(
             conversation = await get_or_create_conversation(
                 session, business.id, client.id, Channel.whatsapp
             )
-            await save_message(
+            message = await save_message(
                 session,
                 conversation.id,
                 Sender.client,
@@ -95,6 +97,7 @@ async def receive_webhook(
             _reply_to_message,
             conversation_id=conversation.id,
             business_id=business.id,
+            asked_at=message.created_at,
             phone_number_id=inbound.phone_number_id,
             to_number=inbound.from_number,
             session_factory=session_factory,
@@ -106,6 +109,7 @@ async def receive_webhook(
 async def _reply_to_message(
     conversation_id,
     business_id,
+    asked_at: datetime,
     phone_number_id: str,
     to_number: str,
     session_factory: async_sessionmaker[AsyncSession],
@@ -114,19 +118,29 @@ async def _reply_to_message(
     since the request's session is closed by then. Any failure here is
     logged, never re-raised: a crash here must not take down the process.
     A failed send is retried inside send_message, then logged with the quote id.
+
+    A pause made while the agent prepares the reply drops it, with its order.
     """
     try:
         async with session_factory() as session:
             business = await session.get(Business, business_id)
-            if not business.agent_enabled:
+            conversation = await session.get(Conversation, conversation_id)
+            if not business.agent_enabled or not conversation.agent_may_answer(asked_at):
                 return
             mode = business.agent_mode
             threshold = 90 if mode == AgentMode.careful else get_settings().confidence_threshold
 
             history = messages_to_history(await get_conversation_history(session, conversation_id))
-            reply = await run_agent(
-                session, history, conversation_id=conversation_id, business_id=business_id
-            )
+            try:
+                reply = await run_agent(
+                    session, history, conversation_id=conversation_id, business_id=business_id
+                )
+            except Exception:
+                # The client did confirm: keep the order even when the reply fails.
+                conversation = await lock_conversation(session, conversation_id)
+                if conversation.agent_may_answer(asked_at):
+                    await session.commit()
+                raise
 
             hold_reason: HoldReason | None = None
             if await is_rate_limited(conversation_id):
@@ -135,6 +149,11 @@ async def _reply_to_message(
                 hold_reason = HoldReason.ask_always
             elif reply.confidence is None or reply.confidence < threshold:
                 hold_reason = HoldReason.low_confidence
+
+            # Locked until the first save below, so a pause comes before the reply or after it.
+            conversation = await lock_conversation(session, conversation_id)
+            if not conversation.agent_may_answer(asked_at):
+                return
 
             status = QuoteStatus.pending if hold_reason else QuoteStatus.auto_sent
             # A sent reply without a price is only a message, never a quote.

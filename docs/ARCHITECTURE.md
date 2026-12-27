@@ -103,6 +103,8 @@ erDiagram
         string channel
         datetime created_at
         datetime last_message_at "nullable — sorts the inbox"
+        datetime agent_paused_at "nullable — set while the agent is paused"
+        datetime agent_resumed_at "nullable — older client messages get no reply"
     }
     MESSAGE {
         uuid id PK
@@ -198,8 +200,8 @@ sequenceDiagram
 string — it doesn't know or care whether that history came from one
 throwaway message or a saved conversation. Building that history is the
 caller's job: `messages_to_history` (`app/agent/graph.py`) converts saved
-`Message` rows into Gemini's format (`client`/`staff` → `"user"`,
-`agent` → `"model"`). Without a `conversation_id`, the endpoint behaves as
+`Message` rows into Gemini's format (`client` → `"user"`,
+`agent`/`staff` → `"model"`). Without a `conversation_id`, the endpoint behaves as
 before — one message in, one reply out, nothing saved.
 `ItemNotFound` and `BelowMinimumQuantity` are caught inside `dispatch` and
 fed back to Gemini as text instead of crashing the loop.
@@ -240,7 +242,7 @@ sequenceDiagram
     R->>DB: get_or_create client/conversation, save inbound message (commit)
     R-->>Meta: 200
     R->>BG: schedule reply (own DB session)
-    Note over BG: agent off — stop here, the message is only saved
+    Note over BG: agent off, or paused here — stop, the message is only saved
     BG->>DB: load full conversation history
     BG->>L: run_agent(session, history, conversation_id)
     L-->>BG: AgentReply (message, confidence)
@@ -253,6 +255,8 @@ sequenceDiagram
         Redis-->>RL: count
         RL-->>BG: bool
     end
+    BG->>DB: lock the conversation, read the pause again
+    Note over BG: paused meanwhile — drop the reply and its order
     BG->>DB: save_quote if held or priced (auto_sent, or pending + hold_reason)
     alt auto_sent (rate limit ok, mode is not ask_always, confidence ≥ threshold)
         BG->>DB: save agent reply as Message
@@ -297,6 +301,30 @@ sequenceDiagram
 ```
 
 `POST /api/v1/quotes/{id}/reject` closes a held reply and sends nothing.
+
+## Request flow — owner writes to a client
+
+`POST /api/v1/conversations/{id}/messages` takes `{id, content}`. The browser
+makes the `id`. In one transaction the API locks the conversation, checks the
+`id`, sends to WhatsApp, then commits the message together with the pause.
+
+- **Same id twice**: the second request waits for the lock, finds the stored
+  message and returns it. Nothing is sent again.
+- **`409`**: `outside_24_hours` (24 hours after the client's last message),
+  `no_whatsapp_number`, or `message_id_taken`.
+- **`502 not_sent`**: WhatsApp refused it or was not reached. Nothing is stored.
+- **`502 maybe_sent`**: no clear answer (timeout or a `5xx`). The message is not
+  stored, but the agent is paused, because the client may be reading it. There is
+  one attempt only: WhatsApp has no key against duplicates, so the owner decides.
+
+"Sent" means WhatsApp accepted the message. Delivery reports are not read yet.
+
+`PATCH /api/v1/conversations/{id}` takes `{agent_paused}`. The background reply
+checks the pause when it starts, and again under the same lock before it saves.
+So a pause made during the AI call always wins, also if the owner resumed since:
+a client message older than `agent_resumed_at` gets no reply. `confirm_order`
+does not commit, so a dropped reply drops its order too. If the reply fails for
+another reason, the order is kept.
 
 ## Settings and home
 

@@ -55,7 +55,10 @@ def _digest(row_id, value):
 
 async def get_changes(session: AsyncSession, business_id: uuid.UUID) -> ChangesOut:
     mine = Conversation.business_id == business_id
-    messages = _digest(Conversation.id, Conversation.last_message_at).where(mine)
+    messages = _digest(
+        Conversation.id,
+        func.concat(Conversation.last_message_at, "/", Conversation.agent_paused_at),
+    ).where(mine)
     quotes = (
         _digest(Quote.id, Quote.status)
         .join(Conversation, Conversation.id == Quote.conversation_id)

@@ -15,6 +15,7 @@ export type ConversationSummary = {
   client: Client;
   last_message: LastMessage | null;
   status: ConversationStatus;
+  agent_paused: boolean;
   total: number | null;
 };
 
@@ -41,6 +42,9 @@ export type ConversationDetail = {
   channel: "whatsapp";
   client: Client;
   status: ConversationStatus;
+  agent_paused: boolean;
+  /** WhatsApp refuses free text after this. Null when the client never wrote. */
+  write_until: string | null;
   messages: Message[];
   latest_quote: QuoteSummary | null;
 };
@@ -51,4 +55,9 @@ export const conversationsApi = {
       filter === "all" ? "/api/v1/conversations" : `/api/v1/conversations?status=${filter}`,
     ),
   get: (id: string) => api.get<ConversationDetail>(`/api/v1/conversations/${id}`),
+  setPaused: (id: string, paused: boolean) =>
+    api.patch<ConversationDetail>(`/api/v1/conversations/${id}`, { agent_paused: paused }),
+  /** The same `messageId` is never sent twice. */
+  write: (id: string, messageId: string, content: string) =>
+    api.post<Message>(`/api/v1/conversations/${id}/messages`, { id: messageId, content }),
 };

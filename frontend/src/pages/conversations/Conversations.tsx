@@ -7,6 +7,7 @@ import { matches } from "../../lib/search";
 import { useFirstShown } from "../../lib/useFirstShown";
 import { ConversationsList } from "./ConversationsList";
 import { Thread } from "./Thread";
+import { useDrafts } from "./useDrafts";
 
 /** `/inbox` is the list, `/inbox/:id` opens a chat. Large screens always show one. */
 export function Conversations() {
@@ -20,6 +21,7 @@ export function Conversations() {
   const found = query.data?.filter(({ client }) => matches(search, client.name, client.phone_number));
   const first = useFirstShown(found);
   const currentId = id ?? first?.id;
+  const drafts = useDrafts();
 
   return (
     <Split
@@ -37,7 +39,7 @@ export function Conversations() {
         />
       }
     >
-      {currentId && <Thread key={currentId} id={currentId} />}
+      {currentId && <Thread key={currentId} id={currentId} drafts={drafts} />}
     </Split>
   );
 }

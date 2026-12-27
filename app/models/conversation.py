@@ -38,12 +38,25 @@ class Conversation(Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     last_message_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    agent_paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Client messages from before this moment never get an automatic reply.
+    agent_resumed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     messages: Mapped[list["Message"]] = relationship(
         back_populates="conversation",
         cascade="all, delete-orphan",
         order_by="Message.created_at",
     )
+
+    @property
+    def agent_paused(self) -> bool:
+        return self.agent_paused_at is not None
+
+    def agent_may_answer(self, asked_at: datetime) -> bool:
+        resumed_at = self.agent_resumed_at
+        return not self.agent_paused and (resumed_at is None or asked_at > resumed_at)
 
 
 class Message(Base):

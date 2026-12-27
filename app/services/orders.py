@@ -2,6 +2,7 @@ import uuid
 from dataclasses import dataclass
 
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import NoConfirmableQuote, OrderAlreadyExists
@@ -12,7 +13,10 @@ from app.models.quote import HAS_PRICE_LINES, Quote, QuoteStatus
 
 
 async def confirm_order(session: AsyncSession, conversation_id: uuid.UUID) -> Order:
-    """Creates an Order from the priced quote the client received last."""
+    """Creates an Order from the priced quote the client received last.
+
+    Not committed: the order is stored together with the reply that announces it.
+    """
     stmt = (
         select(Quote)
         .where(
@@ -39,8 +43,11 @@ async def confirm_order(session: AsyncSession, conversation_id: uuid.UUID) -> Or
         quote_id=quote.id,
         status=OrderStatus.confirmed,
     )
-    session.add(order)
-    await session.commit()
+    try:
+        async with session.begin_nested():
+            session.add(order)
+    except IntegrityError as err:
+        raise OrderAlreadyExists() from err
     return order
 
 

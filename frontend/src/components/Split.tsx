@@ -9,7 +9,7 @@ export function Split({ list, open, children }: { list: ReactNode; open: boolean
       >
         {list}
       </div>
-      <div className={`min-w-0 lg:block ${open ? "" : "hidden"}`}>{children}</div>
+      <div data-open={open} className={`min-w-0 lg:block ${open ? "" : "hidden"}`}>{children}</div>
     </div>
   );
 }

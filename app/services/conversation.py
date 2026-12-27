@@ -1,13 +1,23 @@
+import logging
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
+import httpx
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from app.core.exceptions import MessageNotSent
 from app.models.business import Business, Client
 from app.models.conversation import Channel, Conversation, Message, Sender
 from app.models.quote import HAS_PRICE_LINES, Quote, QuoteStatus
+from app.whatsapp.client import may_have_arrived, send_message
+
+logger = logging.getLogger(__name__)
+
+# WhatsApp allows free text only this long after the client's last message.
+WRITE_WINDOW = timedelta(hours=24)
 
 
 async def get_business_by_whatsapp_phone_number_id(
@@ -114,6 +124,95 @@ async def get_conversation_for_business(
     )
     result = await session.execute(stmt)
     return result.scalar_one_or_none()
+
+
+async def lock_conversation(
+    session: AsyncSession, conversation_id: uuid.UUID
+) -> Conversation | None:
+    """The row as it is now. Until this transaction ends, nobody else can pause or resume it."""
+    return await session.get(
+        Conversation,
+        conversation_id,
+        # FOR NO KEY UPDATE: does not wait for a message or an order being added to it.
+        with_for_update={"key_share": True},
+        populate_existing=True,
+    )
+
+
+async def set_agent_paused(
+    session: AsyncSession, business_id: uuid.UUID, conversation_id: uuid.UUID, paused: bool
+) -> None:
+    """Changes nothing when it already is so: resuming twice must not drop a new reply."""
+    stmt = update(Conversation).where(
+        Conversation.id == conversation_id, Conversation.business_id == business_id
+    )
+    if paused:
+        stmt = stmt.where(Conversation.agent_paused_at.is_(None)).values(agent_paused_at=func.now())
+    else:
+        stmt = stmt.where(Conversation.agent_paused_at.is_not(None)).values(
+            agent_paused_at=None, agent_resumed_at=func.clock_timestamp()
+        )
+    await session.execute(stmt)
+    await session.commit()
+
+
+def write_until(messages: list[Message]) -> datetime | None:
+    """When WhatsApp stops accepting free text. None: the client never wrote."""
+    asked = [m.created_at for m in messages if m.sender == Sender.client]
+    return max(asked) + WRITE_WINDOW if asked else None
+
+
+async def write_to_client(
+    session: AsyncSession,
+    business: Business,
+    conversation_id: uuid.UUID,
+    message_id: uuid.UUID,
+    content: str,
+) -> Message | None:
+    """Sends the owner's message and pauses the agent, both or neither.
+
+    None if the conversation is not theirs. The lock makes requests take turns,
+    so a second one with the same `message_id` finds the message stored.
+    """
+    if await get_conversation_for_business(session, business.id, conversation_id) is None:
+        return None
+    conversation = await lock_conversation(session, conversation_id)
+    stored = await session.get(Message, message_id)
+    if stored is not None:
+        if stored.conversation_id != conversation_id:
+            raise MessageNotSent("message_id_taken")
+        return stored
+
+    if not business.whatsapp_phone_number_id:
+        raise MessageNotSent("no_whatsapp_number")
+    until = write_until(await get_conversation_history(session, conversation_id))
+    if until is None or until <= datetime.now(UTC):
+        raise MessageNotSent("outside_24_hours")
+    client = await session.get(Client, conversation.client_id)
+
+    if not conversation.agent_paused:
+        conversation.agent_paused_at = func.now()
+    message = Message(
+        id=message_id, conversation_id=conversation_id, sender=Sender.staff, content=content
+    )
+    try:
+        async with session.begin_nested():
+            session.add(message)
+            conversation.last_message_at = func.now()
+            await session.flush()
+            await send_message(
+                business.whatsapp_phone_number_id, client.phone_number, content, attempts=1
+            )
+    except httpx.HTTPError as err:
+        logger.warning("owner message not sent: conversation_id=%s %r", conversation_id, err)
+        if not may_have_arrived(err):
+            await session.rollback()
+            raise MessageNotSent("not_sent") from err
+        # The client may be reading it, so the agent stays quiet.
+        await session.commit()
+        raise MessageNotSent("maybe_sent") from err
+    await session.commit()
+    return message
 
 
 def _shown_quotes():

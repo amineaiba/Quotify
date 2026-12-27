@@ -196,7 +196,10 @@
   [dir="rtl"] .toast-stub {
     --edge: 0%;
   }
-  /* On phones it clears the bottom bar, and the Review buttons with their hint above them. */
+  /* It clears the message box of a chat. On phones also the bottom bar, and the Review buttons with their hint above them. */
+  :root:has([data-bar="chat"]) .toasts {
+    --bars: 8.5rem;
+  }
   @media (width < 64rem) {
     :root:has([data-bar="nav"]) .toasts {
       --bars: 4rem;
@@ -206,6 +209,9 @@
     }
     :root:has([data-bar="actions"] p:not(:empty)) .toasts {
       --bars: 11.5rem;
+    }
+    :root:has([data-open="true"] [data-bar="chat"]) .toasts {
+      --bars: 12.5rem;
     }
   }
 
