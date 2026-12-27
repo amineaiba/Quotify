@@ -10,6 +10,7 @@ from app.core.exceptions import (
     NoConfirmableQuote,
     OrderAlreadyExists,
 )
+from app.models.quote import Quote
 from app.schemas.catalog import CatalogItemOut
 from app.services.catalog import search_catalog
 from app.services.orders import confirm_order
@@ -96,7 +97,9 @@ async def dispatch(
             if conversation_id is None:
                 return {"error": "NoConfirmableQuote"}
             order = await confirm_order(session, conversation_id)
-            return {"order_id": str(order.id), "status": order.status.value}
+            quote = await session.get(Quote, order.quote_id)
+            total = sum(line["total"] for line in quote.lines)
+            return {"status": order.status.value, "total": total}
         if name == "ask_owner":
             # Nothing to do here: run_agent sees the call and the reply is held.
             return {
