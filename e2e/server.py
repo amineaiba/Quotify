@@ -37,6 +37,7 @@ os.environ.update(
     CONFIDENCE_THRESHOLD="70",
 )
 
+import httpx  # noqa: E402
 import uvicorn  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from fastapi_users.password import PasswordHelper  # noqa: E402
@@ -47,6 +48,7 @@ import app.agent.graph  # noqa: E402
 import app.llm.embeddings  # noqa: E402
 import app.routers.quotes  # noqa: E402
 import app.routers.webhooks.whatsapp  # noqa: E402
+import app.services.conversation  # noqa: E402
 from alembic import command  # noqa: E402
 from app.db.session import async_session_factory, engine  # noqa: E402
 from app.main import app as api  # noqa: E402
@@ -72,7 +74,9 @@ KEYWORDS = list(CATALOG)
 SENT: list[dict] = []
 
 
-async def record_message(phone_number_id: str, to: str, text: str) -> None:
+async def record_message(phone_number_id: str, to: str, text: str, attempts: int = 3) -> None:
+    if "REFUSE" in text:
+        raise httpx.HTTPStatusError("refused", request=None, response=httpx.Response(400))
     SENT.append({"to": to, "text": text})
 
 
@@ -149,7 +153,8 @@ class FakeModels:
 gemini = SimpleNamespace(aio=SimpleNamespace(models=FakeModels()))
 
 app.agent.graph.get_client = app.llm.embeddings.get_client = lambda: gemini
-app.routers.quotes.send_message = app.routers.webhooks.whatsapp.send_message = record_message
+for module in (app.routers.quotes, app.routers.webhooks.whatsapp, app.services.conversation):
+    module.send_message = record_message
 
 
 # --- Database ---------------------------------------------------------------
@@ -237,6 +242,17 @@ CHATS = [
         QuoteStatus.pending,
         HoldReason.low_confidence,
         8,
+    ),
+    # More than 24 hours ago: WhatsApp no longer takes a free message.
+    (
+        "Walid Brahimi",
+        "213550000007",
+        "Salam, 100 flyers c'est combien ?",
+        "Salam Walid, 100 flyers A5 : 3 000 DA. Total : 3 000 DA.",
+        [("flyer", 100)],
+        QuoteStatus.rejected,
+        HoldReason.low_confidence,
+        30 * 60,
     ),
 ]
 

@@ -6,6 +6,7 @@ import { API, APP, close, open, passed, WEB_PORT } from "./helpers.mjs";
 import { live } from "./live.mjs";
 import { session } from "./session.mjs";
 import { screenshots } from "./shots.mjs";
+import { write } from "./write.mjs";
 import { errorState, failedActions, sweeps } from "./sweeps.mjs";
 
 const frontend = new URL("..", import.meta.url).pathname;
@@ -67,7 +68,9 @@ try {
   // A fresh browser: many dev-server pages run Chromium out of resources.
   await close();
   await open();
-  await session();
+  // Neither reads what the other changes.
+  const pairs = await Promise.allSettled([session(), write()]);
+  for (const result of pairs) if (result.status === "rejected") throw result.reason;
   await live();
 
   console.log(`\n${passed.length} scenarios passed in ${((Date.now() - started) / 1000).toFixed(1)} s`);
