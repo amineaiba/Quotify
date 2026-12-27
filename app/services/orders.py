@@ -1,23 +1,31 @@
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import NoConfirmableQuote, OrderAlreadyExists
 from app.models.business import Client
 from app.models.conversation import Conversation
 from app.models.order import Order, OrderStatus
-from app.models.quote import Quote, QuoteStatus
-from app.services.conversation import get_latest_quote
+from app.models.quote import HAS_PRICE_LINES, Quote, QuoteStatus
 
 
 async def confirm_order(session: AsyncSession, conversation_id: uuid.UUID) -> Order:
-    """Creates an Order from the conversation's latest auto-sent, priced quote."""
-    quote = await get_latest_quote(
-        session, conversation_id, status=(QuoteStatus.auto_sent, QuoteStatus.approved)
+    """Creates an Order from the priced quote the client received last."""
+    stmt = (
+        select(Quote)
+        .where(
+            Quote.conversation_id == conversation_id,
+            Quote.status.in_((QuoteStatus.auto_sent, QuoteStatus.approved)),
+            HAS_PRICE_LINES,
+        )
+        # An approved quote is sent when reviewed, not when drafted.
+        .order_by(func.coalesce(Quote.reviewed_at, Quote.created_at).desc(), Quote.id.desc())
+        .limit(1)
     )
-    if quote is None or not quote.lines:
+    quote = (await session.execute(stmt)).scalar_one_or_none()
+    if quote is None:
         raise NoConfirmableQuote()
 
     existing = await session.execute(select(Order).where(Order.quote_id == quote.id))

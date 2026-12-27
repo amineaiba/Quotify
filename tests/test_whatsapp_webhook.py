@@ -23,6 +23,10 @@ from tests.conftest import (
 )
 
 PHONE_NUMBER_ID = "123456"
+_LINE = PriceBreakdown(
+    item_id=uuid.uuid4(), name="Flyer A5", unit="flyer",
+    quantity=500, unit_price=19, applied_min_qty=500, total=9500,
+)
 
 
 def _payload(message_id: str = "wamid.1", text: str = "chhal 500 flyers?") -> dict:
@@ -130,7 +134,7 @@ async def test_failed_send_is_logged_with_quote_id(client, session, monkeypatch,
     await make_business(session, whatsapp_phone_number_id=PHONE_NUMBER_ID)
 
     async def fake_run_agent(session, history, conversation_id=None, business_id=None):
-        return AgentReply(status="quote_ready", message="9500 DA", lines=[], confidence=95)
+        return AgentReply(status="quote_ready", message="9500 DA", lines=[_LINE], confidence=95)
 
     async def failing_send_message(phone_number_id, to, text):
         raise httpx.ConnectError("meta unreachable")
@@ -317,7 +321,7 @@ async def test_post_records_auto_sent_quote(client, session, monkeypatch):
     await make_business(session, whatsapp_phone_number_id=PHONE_NUMBER_ID)
 
     async def fake_run_agent(session, history, conversation_id=None, business_id=None):
-        return AgentReply(status="quote_ready", message="9500 DA", lines=[], confidence=95)
+        return AgentReply(status="quote_ready", message="9500 DA", lines=[_LINE], confidence=95)
 
     async def fake_send_message(phone_number_id, to, text):
         pass
@@ -346,11 +350,7 @@ async def test_post_confirms_order_when_client_confirms(client, session, monkeyp
     )
     await save_message(session, conversation.id, Sender.client, "500 flyers, chhal?")
     await save_message(session, conversation.id, Sender.agent, "9500 DA")
-    line = PriceBreakdown(
-        item_id=uuid.uuid4(), name="Flyer A5", unit="flyer",
-        quantity=500, unit_price=19, applied_min_qty=500, total=9500,
-    )
-    await save_quote(session, conversation.id, "9500 DA", 95, [line], QuoteStatus.auto_sent)
+    await save_quote(session, conversation.id, "9500 DA", 95, [_LINE], QuoteStatus.auto_sent)
 
     responses = [
         graph_tool_call_content("confirm_order", {}),
@@ -374,3 +374,24 @@ async def test_post_confirms_order_when_client_confirms(client, session, monkeyp
     orders = result.scalars().all()
     assert len(orders) == 1
     assert orders[0].conversation_id == conversation.id
+
+
+async def test_auto_sent_reply_without_price_is_only_a_message(client, session, monkeypatch):
+    await make_business(session, whatsapp_phone_number_id=PHONE_NUMBER_ID)
+
+    async def fake_run_agent(session, history, conversation_id=None, business_id=None):
+        return AgentReply(status="needs_info", message="salam !", lines=[], confidence=95)
+
+    async def fake_send_message(phone_number_id, to, text):
+        pass
+
+    monkeypatch.setattr("app.routers.webhooks.whatsapp.run_agent", fake_run_agent)
+    monkeypatch.setattr("app.routers.webhooks.whatsapp.send_message", fake_send_message)
+
+    body_bytes = json.dumps(_payload()).encode()
+    headers = {"X-Hub-Signature-256": _sign(body_bytes), "Content-Type": "application/json"}
+    await client.post("/api/v1/webhooks/whatsapp", content=body_bytes, headers=headers)
+
+    result = await session.execute(select(Message).where(Message.sender == Sender.agent))
+    assert result.scalar_one().content == "salam !"
+    assert (await session.execute(select(Quote))).scalars().all() == []

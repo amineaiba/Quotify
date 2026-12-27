@@ -128,15 +128,18 @@ async def _reply_to_message(
                 hold_reason = HoldReason.low_confidence
 
             status = QuoteStatus.pending if hold_reason else QuoteStatus.auto_sent
-            quote = await save_quote(
-                session,
-                conversation_id,
-                reply.message,
-                reply.confidence,
-                reply.lines,
-                status,
-                hold_reason,
-            )
+            # A sent reply without a price is only a message, never a quote.
+            quote = None
+            if hold_reason or reply.lines:
+                quote = await save_quote(
+                    session,
+                    conversation_id,
+                    reply.message,
+                    reply.confidence,
+                    reply.lines,
+                    status,
+                    hold_reason,
+                )
 
             if status == QuoteStatus.auto_sent:
                 await save_message(session, conversation_id, Sender.agent, reply.message)
@@ -145,7 +148,7 @@ async def _reply_to_message(
                 except httpx.HTTPError:
                     logger.exception(
                         "reply not delivered: quote_id=%s conversation_id=%s",
-                        quote.id,
+                        quote.id if quote else None,
                         conversation_id,
                     )
     except Exception:

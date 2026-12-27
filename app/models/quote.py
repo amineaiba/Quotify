@@ -48,3 +48,7 @@ class Quote(Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+# A missing price is stored as JSON null, which `IS NOT NULL` lets through.
+HAS_PRICE_LINES = func.json_typeof(Quote.lines) == "array"
