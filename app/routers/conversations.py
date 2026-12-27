@@ -4,12 +4,17 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.users import current_active_business
+from app.core.exceptions import MessageNotSent
 from app.db.session import get_session
 from app.models.business import Business
+from app.models.conversation import Message
 from app.schemas.conversation import (
     ConversationDetail,
     ConversationStatus,
     ConversationSummary,
+    ConversationUpdate,
+    MessageCreate,
+    MessageOut,
     QuoteSummary,
 )
 from app.schemas.pricing import PriceBreakdown
@@ -17,6 +22,9 @@ from app.services.conversation import (
     ConversationSummaryRow,
     get_conversation_thread,
     list_conversations,
+    set_agent_paused,
+    write_to_client,
+    write_until,
 )
 
 router = APIRouter()
@@ -35,6 +43,7 @@ def _to_summary(row: ConversationSummaryRow) -> ConversationSummary:
         client=row.client,
         last_message=row.last_message,
         status=row.status,
+        agent_paused=row.conversation.agent_paused,
         total=_quote_total(row.latest_quote.lines if row.latest_quote else None),
     )
 
@@ -75,6 +84,40 @@ async def get_conversation_endpoint(
         channel=thread.conversation.channel,
         client=thread.client,
         status=thread.status,
+        agent_paused=thread.conversation.agent_paused,
+        write_until=write_until(thread.messages),
         messages=thread.messages,
         latest_quote=latest_quote,
     )
+
+
+@router.patch("/{conversation_id}", response_model=ConversationDetail)
+async def update_conversation_endpoint(
+    conversation_id: uuid.UUID,
+    body: ConversationUpdate,
+    business: Business = Depends(current_active_business),
+    session: AsyncSession = Depends(get_session),
+) -> ConversationDetail:
+    """Pauses or resumes the agent for this client."""
+    await set_agent_paused(session, business.id, conversation_id, body.agent_paused)
+    return await get_conversation_endpoint(conversation_id, business, session)
+
+
+@router.post("/{conversation_id}/messages", response_model=MessageOut)
+async def write_message_endpoint(
+    conversation_id: uuid.UUID,
+    body: MessageCreate,
+    business: Business = Depends(current_active_business),
+    session: AsyncSession = Depends(get_session),
+) -> Message:
+    try:
+        message = await write_to_client(session, business, conversation_id, body.id, body.content)
+    except MessageNotSent as exc:
+        by_whatsapp = exc.code in ("not_sent", "maybe_sent")
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY if by_whatsapp else status.HTTP_409_CONFLICT,
+            detail=exc.code,
+        ) from exc
+    if message is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    return message

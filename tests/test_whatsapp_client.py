@@ -96,3 +96,18 @@ async def test_send_message_does_not_retry_client_error(monkeypatch, no_sleep):
         await whatsapp_client.send_message("123456", "+213555000000", "hi")
 
     assert len(calls) == 1
+
+
+async def test_one_attempt_never_retries_a_lost_answer(monkeypatch, no_sleep):
+    calls = []
+
+    async def fake_post(self, url, json, headers):
+        calls.append(json)
+        raise httpx.ReadTimeout("no answer")
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+
+    with pytest.raises(httpx.ReadTimeout):
+        await whatsapp_client.send_message("123456", "+213555000000", "hi", attempts=1)
+
+    assert len(calls) == 1

@@ -39,6 +39,13 @@ class MessageTotalMismatch(Exception):
     pass
 
 
+class MessageNotSent(Exception):
+    """The owner's message is not stored as sent. `code` says why."""
+
+    def __init__(self, code: str):
+        self.code = code
+
+
 class BadImportFile(Exception):
     """The whole file is refused. `code` says why."""
 

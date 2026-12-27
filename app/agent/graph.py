@@ -55,9 +55,9 @@ def user_message(text: str) -> types.Content:
 
 
 def messages_to_history(messages: list[Message]) -> list[types.Content]:
-    """Converts saved conversation turns into Gemini's history format. Client and
-    staff messages are both a human talking to the model, so both map to "user"."""
-    role = {Sender.client: "user", Sender.staff: "user", Sender.agent: "model"}
+    """Converts saved conversation turns into Gemini's history format. The owner and
+    the agent both speak for the business, so both map to "model"."""
+    role = {Sender.client: "user", Sender.staff: "model", Sender.agent: "model"}
     return [
         types.Content(role=role[m.sender], parts=[types.Part(text=m.content)]) for m in messages
     ]

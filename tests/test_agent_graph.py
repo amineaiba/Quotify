@@ -256,7 +256,7 @@ def test_messages_to_history_maps_sender_to_role():
 
     history = messages_to_history(messages)
 
-    assert [c.role for c in history] == ["user", "model", "user"]
+    assert [c.role for c in history] == ["user", "model", "model"]
     assert [c.parts[0].text for c in history] == [
         "500 flyers, chhal?",
         "9500 DA.",
