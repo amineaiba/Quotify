@@ -21,7 +21,7 @@ export function QuoteHistoryFilterTabs({
           key={tab.value}
           type="button"
           onClick={() => onChange(tab.value)}
-          className={`rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors duration-150 ${
+          className={`min-h-11 rounded-full border px-3.5 text-sm font-medium transition-colors duration-150 ${
             active === tab.value
               ? "border-accent bg-accent text-accent-on"
               : "border-line-strong bg-transparent text-ink-2 hover:bg-surface-2"

@@ -1,15 +1,18 @@
 import { Link } from "react-router-dom";
-import { Badge, type BadgeTone } from "../../components/Badge";
+import { Tag } from "../../components/Tag";
 import type { ConversationSummary } from "../../lib/conversations";
-import { formatDateTime, formatPrice, initials } from "../../lib/format";
+import { initials } from "../../lib/format";
+import { useI18n } from "../../lib/i18n/I18nContext";
+import type { Paper } from "../../lib/styles";
 
-const STATUS: Record<ConversationSummary["status"], { label: string; tone: BadgeTone }> = {
-  auto_sent: { label: "Auto-sent", tone: "ok" },
-  held: { label: "Held", tone: "warn" },
-  attention: { label: "Attention", tone: "alert" },
+const STATUS: Record<ConversationSummary["status"], { label: string; paper: Paper }> = {
+  held: { label: "Held", paper: "yellow" },
+  quoted: { label: "Quoted", paper: "blue" },
+  open: { label: "Open", paper: "plain" },
 };
 
 function ConversationRow({ conversation }: { conversation: ConversationSummary }) {
+  const { price, dateTime } = useI18n();
   const status = STATUS[conversation.status];
   return (
     <Link
@@ -28,14 +31,14 @@ function ConversationRow({ conversation }: { conversation: ConversationSummary }
         </span>
       </div>
       <div className="flex flex-none flex-col items-end gap-1">
-        <span className="font-mono text-[13px] font-semibold">
-          {conversation.total !== null ? formatPrice(conversation.total) : "—"}
+        <span className="tabular-nums text-[13px] font-semibold">
+          {conversation.total !== null ? price(conversation.total) : "—"}
         </span>
-        <Badge tone={status.tone}>{status.label}</Badge>
+        <Tag paper={status.paper}>{status.label}</Tag>
       </div>
       {conversation.last_message && (
-        <span className="hidden flex-none font-mono text-xs text-ink-3 sm:block">
-          {formatDateTime(conversation.last_message.created_at)}
+        <span className="hidden flex-none tabular-nums text-xs text-ink-3 sm:block">
+          {dateTime(conversation.last_message.created_at)}
         </span>
       )}
     </Link>
@@ -53,7 +56,7 @@ export function ConversationsList({ conversations }: { conversations: Conversati
   }
 
   return (
-    <div className="overflow-hidden rounded-[14px] border border-line bg-surface shadow-[var(--shadow)]">
+    <div className="overflow-hidden rounded-[14px] border border-line bg-surface shadow-soft">
       {conversations.map((conversation) => (
         <ConversationRow key={conversation.id} conversation={conversation} />
       ))}

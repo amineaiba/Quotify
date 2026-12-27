@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
+import { Loading } from "./PageState";
 
 /**
  * Renders children only once the stored refresh token has been checked.
@@ -11,13 +12,7 @@ import { useAuth } from "../lib/AuthContext";
 export function ProtectedRoute({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
 
-  if (isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-bg">
-        <span className="text-sm text-ink-3">Loading…</span>
-      </div>
-    );
-  }
+  if (isLoading) return <Loading />;
 
   if (!isAuthenticated) return <Navigate to="/login" replace />;
 

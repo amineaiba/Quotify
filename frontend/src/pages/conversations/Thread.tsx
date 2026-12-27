@@ -1,19 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { LinkButton } from "../../components/Button";
-import { Sidebar } from "../../components/Sidebar";
+import { Loading } from "../../components/PageState";
+import { Slip } from "../../components/Slip";
 import { ApiError } from "../../lib/api";
-import { useAuth } from "../../lib/AuthContext";
 import { conversationsApi } from "../../lib/conversations";
-import type { Theme } from "../../lib/useTheme";
 import { ThreadHeader } from "./ThreadHeader";
 import { ThreadMessages } from "./ThreadMessages";
-import { ThreadQuoteCard } from "./ThreadQuoteCard";
 
-export function Thread({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () => void }) {
+export function Thread() {
   const { id } = useParams<{ id: string }>();
-  const { logout } = useAuth();
-  const navigate = useNavigate();
 
   const threadQuery = useQuery({
     queryKey: ["conversation", id],
@@ -21,23 +17,12 @@ export function Thread({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: 
     enabled: !!id,
   });
 
-  async function handleLogout() {
-    await logout();
-    navigate("/");
-  }
-
-  if (threadQuery.isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-bg">
-        <span className="text-sm text-ink-3">Loading…</span>
-      </div>
-    );
-  }
+  if (threadQuery.isLoading) return <Loading />;
 
   if (threadQuery.isError) {
     const notFound = threadQuery.error instanceof ApiError && threadQuery.error.status === 404;
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-bg text-center">
+      <div className="flex flex-col items-center gap-3 py-16 text-center">
         <p className="text-sm text-ink-2">
           {notFound ? "This conversation doesn't exist." : "Couldn't load this conversation."}
         </p>
@@ -52,22 +37,14 @@ export function Thread({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: 
   const thread = threadQuery.data;
 
   return (
-    <div className="bg-bg text-ink sm:flex sm:min-h-screen">
-      <Sidebar />
-
-      <div className="min-w-0 flex-1">
-        <ThreadHeader
-          client={thread.client}
-          theme={theme}
-          onToggleTheme={onToggleTheme}
-          onLogout={handleLogout}
-        />
-
-        <main className="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-8 sm:px-10">
-          <ThreadMessages messages={thread.messages} />
-          {thread.latest_quote && <ThreadQuoteCard quote={thread.latest_quote} />}
-        </main>
-      </div>
+    <div className="flex max-w-2xl flex-col gap-4">
+      <ThreadHeader client={thread.client} />
+      <ThreadMessages messages={thread.messages} />
+      {thread.latest_quote && (
+        <div className="w-full max-w-md">
+          <Slip lines={thread.latest_quote.lines} status={thread.latest_quote.status} />
+        </div>
+      )}
     </div>
   );
 }

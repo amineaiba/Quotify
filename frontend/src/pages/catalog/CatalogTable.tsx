@@ -1,7 +1,7 @@
-import { Badge } from "../../components/Badge";
+import { Tag } from "../../components/Tag";
 import { Button } from "../../components/Button";
 import type { CatalogItem } from "../../lib/catalog";
-import { formatPrice } from "../../lib/format";
+import { useI18n } from "../../lib/i18n/I18nContext";
 
 /** Turns raw `min_qty` breakpoints into readable ranges: "1–9", "10+". */
 function tierRanges(item: CatalogItem) {
@@ -9,20 +9,21 @@ function tierRanges(item: CatalogItem) {
   return sorted.map((tier, i) => {
     const nextMin = sorted[i + 1]?.min_qty;
     const label = nextMin ? `${tier.min_qty}–${nextMin - 1}` : `${tier.min_qty}+`;
-    return { key: tier.id, label, price: formatPrice(tier.unit_price) };
+    return { key: tier.id, label, unitPrice: tier.unit_price };
   });
 }
 
 function PricingSummary({ item }: { item: CatalogItem }) {
+  const { price } = useI18n();
   return (
     <div className="flex flex-col gap-1.5">
-      <Badge tone={item.tiers.length > 1 ? "ok" : "neutral"}>
+      <Tag paper="plain">
         {item.tiers.length > 1 ? `Tiered · ${item.tiers.length}` : "Flat rate"}
-      </Badge>
-      <div className="flex flex-col gap-0.5 font-mono text-[13px] text-ink-2">
+      </Tag>
+      <div className="flex flex-col gap-0.5 tabular-nums text-[13px] text-ink-2">
         {tierRanges(item).map((tier) => (
           <span key={tier.key}>
-            {tier.label}: {tier.price}
+            {tier.label}: {price(tier.unitPrice)}
           </span>
         ))}
       </div>
@@ -74,7 +75,7 @@ export function CatalogTable({ items, onEdit, onDelete, deletingId }: CatalogTab
         {items.map((item) => (
           <div
             key={item.id}
-            className="flex flex-col gap-3 rounded-[14px] border border-line bg-surface p-4 shadow-[var(--shadow)]"
+            className="flex flex-col gap-3 rounded-[14px] border border-line bg-surface p-4 shadow-soft"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -94,10 +95,10 @@ export function CatalogTable({ items, onEdit, onDelete, deletingId }: CatalogTab
       </div>
 
       {/* sm and up: table */}
-      <div className="hidden overflow-x-auto rounded-[14px] border border-line bg-surface shadow-[var(--shadow)] sm:block">
+      <div className="hidden overflow-x-auto rounded-[14px] border border-line bg-surface shadow-soft sm:block">
         <table className="w-full min-w-[600px] border-collapse text-sm">
           <thead>
-            <tr className="border-b border-line text-left text-[13px] font-medium text-ink-3">
+            <tr className="border-b border-line text-start text-[13px] font-medium text-ink-3">
               <th className="px-4 py-3 font-medium">Name</th>
               <th className="px-4 py-3 font-medium">Unit</th>
               <th className="px-4 py-3 font-medium">Pricing</th>

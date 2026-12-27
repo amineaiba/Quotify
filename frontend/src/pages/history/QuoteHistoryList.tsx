@@ -1,17 +1,11 @@
 import { Link } from "react-router-dom";
-import { Badge, type BadgeTone } from "../../components/Badge";
-import type { QuoteListItem, QuoteStatus } from "../../lib/quotes";
-import { formatDateTime, formatPrice, initials } from "../../lib/format";
-
-const STATUS: Record<QuoteStatus, { label: string; tone: BadgeTone }> = {
-  auto_sent: { label: "Auto-sent", tone: "ok" },
-  approved: { label: "Approved", tone: "ok" },
-  pending: { label: "Pending review", tone: "warn" },
-  rejected: { label: "Rejected", tone: "alert" },
-};
+import { QuoteStatusTag } from "../../components/Tag";
+import type { QuoteListItem } from "../../lib/quotes";
+import { initials } from "../../lib/format";
+import { useI18n } from "../../lib/i18n/I18nContext";
 
 function QuoteRow({ quote }: { quote: QuoteListItem }) {
-  const status = STATUS[quote.status];
+  const { price, dateTime } = useI18n();
   return (
     <Link
       to={`/inbox/${quote.conversation_id}`}
@@ -27,13 +21,13 @@ function QuoteRow({ quote }: { quote: QuoteListItem }) {
         <span className="truncate text-xs text-ink-3">{quote.draft_message}</span>
       </div>
       <div className="flex flex-none flex-col items-end gap-1">
-        <span className="font-mono text-[13px] font-semibold">
-          {quote.subtotal !== null ? formatPrice(quote.subtotal) : "—"}
+        <span className="tabular-nums text-[13px] font-semibold">
+          {quote.subtotal !== null ? price(quote.subtotal) : "—"}
         </span>
-        <Badge tone={status.tone}>{status.label}</Badge>
+        <QuoteStatusTag status={quote.status} />
       </div>
-      <span className="hidden flex-none font-mono text-xs text-ink-3 sm:block">
-        {formatDateTime(quote.created_at)}
+      <span className="hidden flex-none tabular-nums text-xs text-ink-3 sm:block">
+        {dateTime(quote.created_at)}
       </span>
     </Link>
   );
@@ -50,7 +44,7 @@ export function QuoteHistoryList({ quotes }: { quotes: QuoteListItem[] }) {
   }
 
   return (
-    <div className="overflow-hidden rounded-[14px] border border-line bg-surface shadow-[var(--shadow)]">
+    <div className="overflow-hidden rounded-[14px] border border-line bg-surface shadow-soft">
       {quotes.map((quote) => (
         <QuoteRow key={quote.id} quote={quote} />
       ))}

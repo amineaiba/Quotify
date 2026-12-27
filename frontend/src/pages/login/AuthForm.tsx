@@ -17,7 +17,7 @@ export function AuthForm() {
 
   const mutation = useMutation({
     mutationFn: () => (isSignup ? register({ name, email, password }) : login(email, password)),
-    onSuccess: () => navigate("/catalog"),
+    onSuccess: () => navigate("/home"),
   });
 
   const errorMessage =
@@ -26,9 +26,9 @@ export function AuthForm() {
       : null;
 
   return (
-    <div className="flex w-full max-w-[396px] flex-col gap-5 rounded-[14px] border border-line bg-surface p-[clamp(22px,5vw,30px)] shadow-[var(--shadow)]">
+    <div className="flex w-full max-w-[396px] flex-col gap-5 rounded-[14px] border border-line bg-surface p-[clamp(22px,5vw,30px)] shadow-soft">
       <div className="flex flex-col gap-1.5">
-        <h2 className="font-serif text-2xl font-semibold tracking-tight">
+        <h2 className="text-2xl font-semibold tracking-tight">
           {isSignup ? "Create your account" : "Sign in"}
         </h2>
         <p className="text-sm leading-relaxed text-ink-2">
@@ -91,7 +91,7 @@ export function AuthForm() {
         <button
           type="button"
           onClick={() => setIsSignup(!isSignup)}
-          className="rounded font-semibold text-accent underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="rounded font-semibold text-accent underline"
         >
           {isSignup ? "Sign in" : "Create an account"}
         </button>

@@ -83,13 +83,13 @@ export function CatalogItemDialog({
     <dialog
       ref={dialogRef}
       onClose={onCancel}
-      className="w-[min(480px,calc(100vw-32px))] rounded-[14px] border border-line bg-surface p-0 text-ink shadow-[var(--shadow)] backdrop:bg-black/40 backdrop:backdrop-blur-sm"
+      className="w-[min(480px,calc(100vw-32px))] rounded-[14px] border border-line bg-surface p-0 text-ink shadow-soft backdrop:bg-black/40 backdrop:backdrop-blur-sm"
     >
       <form
         onSubmit={handleSubmit}
         className="flex max-h-[85vh] flex-col gap-4 overflow-y-auto p-[clamp(20px,5vw,28px)]"
       >
-        <h2 className="font-serif text-xl font-semibold tracking-tight">
+        <h2 className="text-xl font-semibold tracking-tight">
           {item ? "Edit item" : "Add item"}
         </h2>
 
@@ -121,7 +121,7 @@ export function CatalogItemDialog({
             <button
               type="button"
               onClick={addTier}
-              className="rounded text-[13px] font-semibold text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="rounded text-[13px] font-semibold text-accent"
             >
               + Add tier
             </button>

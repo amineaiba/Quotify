@@ -25,10 +25,10 @@ export function HowItWorks() {
         <div className="grid grid-cols-1 items-start gap-[clamp(32px,5vw,64px)] min-[860px]:grid-cols-[0.95fr_1.05fr]">
           <div className="flex flex-col gap-6">
             <div className="flex flex-col gap-3">
-              <span className="font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-ink-3">
+              <span className="tabular-nums text-[11px] font-medium uppercase tracking-[0.1em] text-ink-3">
                 How it works
               </span>
-              <h2 className="max-w-[16ch] font-serif text-[clamp(27px,3.6vw,38px)] font-medium leading-[1.12] tracking-tight">
+              <h2 className="max-w-[16ch] text-[clamp(27px,3.6vw,38px)] font-medium leading-[1.12] tracking-tight">
                 One message in, one price out.
               </h2>
             </div>
@@ -36,9 +36,9 @@ export function HowItWorks() {
               {STEPS.map((step) => (
                 <div
                   key={step.n}
-                  className="relative border-l border-line-strong pb-6 pl-[34px] last:border-transparent last:pb-0"
+                  className="relative border-s border-line-strong pb-6 ps-[34px] last:border-transparent last:pb-0"
                 >
-                  <span className="absolute -left-[13px] top-0 flex h-[26px] w-[26px] items-center justify-center rounded-[7px] border border-line-strong bg-surface font-mono text-[11px] font-semibold text-accent">
+                  <span className="absolute -start-[13px] top-0 flex h-[26px] w-[26px] items-center justify-center rounded-[7px] border border-line-strong bg-surface tabular-nums text-[11px] font-semibold text-accent">
                     {step.n}
                   </span>
                   <div className="flex flex-col gap-1.5 pt-0.5">

@@ -1,8 +1,9 @@
 import { api } from "./api";
+import type { QuoteStatus } from "./quotes";
 
 export type Sender = "client" | "agent" | "staff";
-export type ConversationStatus = "attention" | "held" | "auto_sent";
-export type ConversationFilter = "all" | "needs_attention" | "auto_sent";
+export type ConversationStatus = "held" | "quoted" | "open";
+export type ConversationFilter = "all" | ConversationStatus;
 
 export type Client = { name: string | null; phone_number: string };
 
@@ -30,7 +31,7 @@ export type PriceLine = {
 };
 
 export type QuoteSummary = {
-  status: "pending" | "approved" | "rejected" | "auto_sent";
+  status: QuoteStatus;
   lines: PriceLine[];
   subtotal: number;
 };

@@ -1,7 +1,8 @@
 import type { Message } from "../../lib/conversations";
-import { formatDateTime } from "../../lib/format";
+import { useI18n } from "../../lib/i18n/I18nContext";
 
 export function ThreadMessages({ messages }: { messages: Message[] }) {
+  const { dateTime } = useI18n();
   if (messages.length === 0) {
     return <p className="text-sm text-ink-3">No messages yet.</p>;
   }
@@ -20,8 +21,8 @@ export function ThreadMessages({ messages }: { messages: Message[] }) {
             }`}
           >
             {message.content}
-            <span className="mt-0.5 block text-right font-mono text-[10px] text-ink-3">
-              {formatDateTime(message.created_at)}
+            <span className="mt-0.5 block text-end tabular-nums text-[10px] text-ink-3">
+              {dateTime(message.created_at)}
             </span>
           </div>
         );

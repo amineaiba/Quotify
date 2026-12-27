@@ -2,8 +2,8 @@ import type { ConversationFilter } from "../../lib/conversations";
 
 const TABS: { value: ConversationFilter; label: string }[] = [
   { value: "all", label: "All" },
-  { value: "needs_attention", label: "Needs attention" },
-  { value: "auto_sent", label: "Auto-sent" },
+  { value: "held", label: "Held" },
+  { value: "quoted", label: "Quoted" },
 ];
 
 export function ConversationsFilterTabs({
@@ -20,7 +20,7 @@ export function ConversationsFilterTabs({
           key={tab.value}
           type="button"
           onClick={() => onChange(tab.value)}
-          className={`rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors duration-150 ${
+          className={`min-h-11 rounded-full border px-3.5 text-sm font-medium transition-colors duration-150 ${
             active === tab.value
               ? "border-accent bg-accent text-accent-on"
               : "border-line-strong bg-transparent text-ink-2 hover:bg-surface-2"
