@@ -249,7 +249,8 @@ signal: the reply is held with `asks_owner`, at any confidence.
 
 Gemini can split one answer over several parts, so the text of all parts is
 joined, without its thoughts. An answer with no text, or with a missing or broken
-confidence line (a cut answer), has no confidence, so it is held.
+confidence line (a cut answer), has no confidence, so it is held. The same goes for
+a garbled one: letters that are neither Latin nor Arabic, or a leaked `_thought`.
 
 ## Request flow — WhatsApp webhook
 

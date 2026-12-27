@@ -1,6 +1,7 @@
 import logging
 import operator
 import re
+import unicodedata
 import uuid
 from typing import Annotated, TypedDict
 
@@ -46,6 +47,16 @@ def _extract_confidence(text: str) -> tuple[str, int | None]:
     if not clean or broken or value is None or value > 100:
         return clean, None
     return clean, value
+
+
+def _is_garbled(text: str) -> bool:
+    """A glitch of the model: letters of another script, or a leaked "_thought" marker."""
+    return "_thought" in text.lower() or any(
+        c.isalpha()
+        and c not in "ºªµʼ"
+        and not re.search("LATIN|ARABIC", unicodedata.name(c, ""))
+        for c in text
+    )
 
 
 class AgentState(TypedDict):
@@ -153,6 +164,8 @@ def _to_reply(state: AgentState) -> AgentReply:
     # An item priced again replaces its first price: a corrected quantity must not count twice.
     lines = list({line.item_id: line for line in state["lines"]}.values())
     message, confidence = _extract_confidence(_text(state["history"][-1]))
+    if _is_garbled(message):
+        confidence = None
     # A reply without a price is not a quote, even if the model priced something.
     if message and not gives_price(message, lines):
         lines = []
