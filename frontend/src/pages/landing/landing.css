@@ -1,0 +1,44 @@
+.landing-mark {
+  background: linear-gradient(var(--accent), var(--accent)) 0 100% / 100% 2px no-repeat;
+}
+[dir="rtl"] .landing-mark {
+  background-position-x: 100%;
+}
+
+/* The message arrives, its quantities get underlined, then the page lands on the book. */
+@media (prefers-reduced-motion: no-preference) {
+  .landing-demo .landing-bubble {
+    animation: message-in 0.35s 0.15s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
+  }
+  .landing-demo .landing-mark {
+    animation: underline-in 0.35s 0.65s ease-out backwards;
+  }
+  .landing-demo .landing-mark ~ .landing-mark {
+    animation-delay: 0.95s;
+  }
+  .landing-demo .slip-page {
+    --dir: 1;
+    animation: page-in 0.6s 1.35s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+  [dir="rtl"] .landing-demo .slip-page {
+    --dir: -1;
+  }
+}
+
+@keyframes message-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+@keyframes underline-in {
+  from {
+    background-size: 0 2px;
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translate(calc(var(--dir) * 12%), -14%) rotate(calc(var(--dir) * 7deg));
+  }
+}
