@@ -10,7 +10,7 @@ export function HeldNotice({ conversationId }: { conversationId: string }) {
   const reply = data?.find((item) => item.conversation_id === conversationId);
 
   return (
-    <div className="flex w-full max-w-md flex-col gap-3 self-end rounded-2xl rounded-ee-sm border-2 border-dashed border-line-strong p-4">
+    <div data-reply={reply?.id} className="flex w-full max-w-md flex-col gap-3 self-end rounded-2xl rounded-ee-sm border-2 border-dashed border-line-strong p-4">
       <p className="font-medium">{t.inbox.heldReply}</p>
       {reply && (
         <p dir="auto" className="line-clamp-4 leading-relaxed whitespace-pre-line text-ink-2">

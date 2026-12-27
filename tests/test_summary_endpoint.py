@@ -4,13 +4,17 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 
 from app.models.business import Business
-from app.models.conversation import Channel
+from app.models.conversation import Channel, Sender
 from app.models.order import OrderStatus
 from app.models.quote import QuoteStatus
 from app.schemas.pricing import PriceBreakdown
-from app.services.conversation import get_or_create_client, get_or_create_conversation
+from app.services.conversation import (
+    get_or_create_client,
+    get_or_create_conversation,
+    save_message,
+)
 from app.services.orders import confirm_order
-from app.services.quotes import approve_quote, save_quote
+from app.services.quotes import approve_quote, reject_quote, save_quote
 from tests.conftest import register_and_login
 
 URL = "/api/v1/summary"
@@ -78,3 +82,45 @@ async def test_orders_today_counts_done_but_not_cancelled(client, session):
 
     assert await counted(OrderStatus.done) == 1
     assert await counted(OrderStatus.cancelled) == 0
+
+
+async def test_changes_notice_each_change_for_one_business(client, session):
+    headers, conv = await _business(client, session, "d@atelier.dz")
+    other_headers, _ = await _business(client, session, "e@atelier.dz")
+
+    async def changes(who=headers):
+        return (await client.get(f"{URL}/changes", headers=who)).json()
+
+    other = await changes(other_headers)
+    seen = [await changes()]
+
+    async def changed(*keys):
+        now = await changes()
+        assert {k for k in now if now[k] != seen[-1][k]} == set(keys)
+        seen.append(now)
+
+    await save_message(session, conv.id, Sender.client, "salam")
+    await changed("messages")
+    await save_message(session, conv.id, Sender.client, "chhal ?")
+    await changed("messages")
+    first = await save_quote(session, conv.id, "held", 40, [_LINE], QuoteStatus.pending)
+    await changed("quotes", "held_ids")
+    second = await save_quote(session, conv.id, "held", 40, [_LINE], QuoteStatus.pending)
+    await changed("quotes", "held_ids")
+    assert seen[-1]["held_ids"] == [str(second.id), str(first.id)]
+    await approve_quote(session, first, "9500 DA")
+    await changed("quotes", "held_ids")
+    await reject_quote(session, second)
+    await changed("quotes", "held_ids")
+    order = await confirm_order(session, conv.id)
+    await changed("orders")
+    for status in (OrderStatus.done, OrderStatus.cancelled):
+        order.status = status
+        await session.commit()
+        await changed("orders")
+
+    assert await changes(other_headers) == other
+
+
+async def test_changes_requires_auth(client, session):
+    assert (await client.get(f"{URL}/changes")).status_code == 401

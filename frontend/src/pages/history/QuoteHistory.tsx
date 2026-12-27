@@ -11,6 +11,7 @@ import { QuoteStatusTag } from "../../components/Tag";
 import { useI18n } from "../../lib/i18n/I18nContext";
 import { quotesApi } from "../../lib/quotes";
 import { matches } from "../../lib/search";
+import { useFirstShown } from "../../lib/useFirstShown";
 import { QuoteDetail } from "./QuoteDetail";
 
 type HistoryFilter = "all" | "auto_sent" | "approved" | "rejected";
@@ -33,7 +34,8 @@ export function QuoteHistory() {
       matches(search, client.name, client.phone_number, ...lines.map((line) => line.name)),
   );
   const openId = params.get("quote");
-  const selected = quotes?.find((quote) => quote.id === openId) ?? quotes?.[0];
+  const first = useFirstShown(quotes);
+  const selected = quotes?.find((quote) => quote.id === openId) ?? first;
 
   const list = (
     <>

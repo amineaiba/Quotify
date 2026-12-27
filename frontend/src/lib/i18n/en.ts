@@ -37,6 +37,7 @@ export const en: Dictionary = {
   },
   common: {
     noMatch: (query) => `Nothing found for "${query}"`,
+    open: "Open",
     back: "Back",
     loading: "Loading…",
     retry: "Try again",
@@ -98,6 +99,7 @@ export const en: Dictionary = {
     emptyTitle: "No conversations here",
     emptyBody: "Conversations show up when your clients write on WhatsApp.",
     notFound: "This conversation doesn't exist",
+    newMessage: "New message",
     heldReply: "Reply ready, not sent yet",
     review: "Check and send",
   },
@@ -252,6 +254,12 @@ export const en: Dictionary = {
     missingPrice: "Put a price on every line.",
     missingTotal: (total) => `Write the total of ${total} in the message to send it.`,
     emptyMessage: "Write a message to send it.",
+    settled: "This reply was already handled elsewhere. Nothing is sent from here.",
+    arrived: (count: number) =>
+      n(count, {
+        one: "A new reply needs your approval",
+        other: `${count} new replies need your approval`,
+      }),
     sentTo: (name) => `Sent to ${name}`,
     rejected: (name) => `Reply to ${name} rejected`,
     emptyTitle: "All done",

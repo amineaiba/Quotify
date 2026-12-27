@@ -13,9 +13,10 @@ import { useUnsavedGuard } from "../../lib/useUnsavedGuard";
 /** Time for the page to tear off before the next reply shows. */
 const TEAR_OFF_MS = 950;
 
-type HeldReplyProps = { reply: QuoteListItem; onDone: () => void };
+/** `gone`: no longer waiting, so it was settled somewhere else. */
+type HeldReplyProps = { reply: QuoteListItem; gone: boolean; onDone: () => void };
 
-export function HeldReply({ reply, onDone }: HeldReplyProps) {
+export function HeldReply({ reply, gone, onDone }: HeldReplyProps) {
   const { t, price, dateTime, errorText } = useI18n();
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -69,6 +70,7 @@ export function HeldReply({ reply, onDone }: HeldReplyProps) {
   const sending = approve.isPending || approve.isSuccess;
   const rejecting = reject.isPending || reject.isSuccess;
   const locked = sending || rejecting;
+  const settled = gone && !locked;
   const edited =
     message !== reply.draft_message || reply.lines.some((line, i) => line.total !== totals[i]);
   useUnsavedGuard(edited && !approve.isSuccess && !reject.isSuccess);
@@ -81,6 +83,7 @@ export function HeldReply({ reply, onDone }: HeldReplyProps) {
 
   return (
     <article
+      data-reply={reply.id}
       className={`flex flex-col gap-x-10 gap-y-5 ${
         hasPrice
           ? "xl:grid xl:grid-cols-[minmax(0,1fr)_24rem] xl:grid-rows-[auto_auto_1fr] 2xl:grid-cols-[minmax(0,1fr)_28rem]"
@@ -119,7 +122,7 @@ export function HeldReply({ reply, onDone }: HeldReplyProps) {
             status={approve.isSuccess ? "approved" : "pending"}
             date={reply.created_at}
             totals={totals}
-            disabled={locked}
+            disabled={locked || settled}
             torn={approve.isSuccess}
             onTotalChange={(index, value) =>
               setTotals(totals.map((old, i) => (i === index ? value : old)))
@@ -134,6 +137,7 @@ export function HeldReply({ reply, onDone }: HeldReplyProps) {
           dir="auto"
           value={message}
           disabled={locked}
+          readOnly={settled}
           onChange={(e) => setWritten({ message: e.target.value, totals: filledTotals })}
           className="field-sizing-content min-h-28 w-full resize-none rounded-2xl rounded-ee-sm border border-line-strong bg-surface px-4 py-3 leading-relaxed font-normal outline-none focus:border-accent focus:ring-3 focus:ring-accent/20"
         />
@@ -141,29 +145,35 @@ export function HeldReply({ reply, onDone }: HeldReplyProps) {
 
       <div data-bar="actions" className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] -mx-4 -my-2 flex flex-col gap-2 bg-bg px-4 py-3 lg:static lg:my-0 lg:mx-0 lg:p-0">
         <p role="alert" className="text-sm font-medium text-alert empty:hidden">
-          {blocked ?? (error && errorText(error))}
+          {settled ? t.review.settled : (blocked ?? (error && errorText(error)))}
         </p>
-        <div className="flex gap-2">
-          <Button
-            variant="primary"
-            className="flex-1"
-            disabled={rejecting || !!blocked}
-            pending={sending && t.review.sending}
-            onClick={() => {
-              reject.reset();
-              approve.mutate();
-            }}
-          >
-            {hasPrice ? t.review.sendQuote : t.review.sendReply}
+        {settled ? (
+          <Button variant="primary" onClick={onDone}>
+            {t.common.close}
           </Button>
-          <Button
-            disabled={sending}
-            pending={rejecting && t.review.rejecting}
-            onClick={askReject}
-          >
-            {t.review.reject}
-          </Button>
-        </div>
+        ) : (
+          <div className="flex gap-2">
+            <Button
+              variant="primary"
+              className="flex-1"
+              disabled={rejecting || !!blocked}
+              pending={sending && t.review.sending}
+              onClick={() => {
+                reject.reset();
+                approve.mutate();
+              }}
+            >
+              {hasPrice ? t.review.sendQuote : t.review.sendReply}
+            </Button>
+            <Button
+              disabled={sending}
+              pending={rejecting && t.review.rejecting}
+              onClick={askReject}
+            >
+              {t.review.reject}
+            </Button>
+          </div>
+        )}
       </div>
     </article>
   );

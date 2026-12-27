@@ -37,6 +37,7 @@ export const ar: Dictionary = {
   },
   common: {
     noMatch: (query) => `لا توجد نتائج لـ«${query}»`,
+    open: "فتح",
     back: "رجوع",
     loading: "جارٍ التحميل…",
     retry: "أعد المحاولة",
@@ -101,6 +102,7 @@ export const ar: Dictionary = {
     emptyTitle: "لا توجد محادثات هنا",
     emptyBody: "تظهر المحادثات عندما يكتب زبائنك على واتساب.",
     notFound: "هذه المحادثة غير موجودة",
+    newMessage: "رسالة جديدة",
     heldReply: "رد جاهز لم يُرسل بعد",
     review: "راجع وأرسل",
   },
@@ -258,6 +260,15 @@ export const ar: Dictionary = {
     missingPrice: "ضع سعرًا لكل سطر.",
     missingTotal: (total) => `اكتب المجموع ${total} في الرسالة لتتمكن من إرسالها.`,
     emptyMessage: "اكتب رسالة لتتمكن من إرسالها.",
+    settled: "تمت معالجة هذا الرد في مكان آخر. لن يُرسل شيء من هنا.",
+    arrived: (count: number) =>
+      n(count, {
+        one: "رد جديد ينتظر موافقتك",
+        two: "ردان جديدان ينتظران موافقتك",
+        few: `${count} ردود جديدة تنتظر موافقتك`,
+        many: `${count} ردًا جديدًا ينتظر موافقتك`,
+        other: `${count} رد جديد ينتظر موافقتك`,
+      }),
     sentTo: (name) => `تم الإرسال إلى ${name}`,
     rejected: (name) => `تم رفض الرد على ${name}`,
     emptyTitle: "لا شيء للمراجعة",

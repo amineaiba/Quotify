@@ -23,9 +23,7 @@ export function ReplyQueue({ replies, selectedId, onSelect }: ReplyQueueProps) {
     <ul
       ref={list}
       aria-label={t.review.queue}
-      className={`-mx-4 gap-2 overflow-x-auto px-4 pt-1 pb-4 lg:mx-0 lg:flex lg:w-60 lg:shrink-0 lg:flex-col lg:self-start lg:overflow-visible lg:p-0 ${
-        replies.length > 1 ? "flex" : "hidden"
-      }`}
+      className="-mx-4 flex gap-2 overflow-x-auto px-4 pt-1 pb-4 lg:mx-0 lg:w-60 lg:shrink-0 lg:flex-col lg:self-start lg:overflow-visible lg:p-0"
     >
       {replies.map((reply) => (
         <li

@@ -46,6 +46,7 @@ The agent is the same for every business. Only the owner's setup changes:
 - [x] Landing page and login
 - [x] Catalog, inbox, chat, review queue and quote history
 - [x] Orders page: list, details, mark done or cancelled, undo
+- [x] Live updates: new messages, held replies and orders appear by themselves
 
 ## Next
 

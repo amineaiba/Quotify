@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 
 import { flows } from "./flows.mjs";
 import { API, APP, close, open, passed, WEB_PORT } from "./helpers.mjs";
+import { live } from "./live.mjs";
 import { session } from "./session.mjs";
 import { screenshots } from "./shots.mjs";
 import { errorState, failedActions, sweeps } from "./sweeps.mjs";
@@ -67,6 +68,7 @@ try {
   await close();
   await open();
   await session();
+  await live();
 
   console.log(`\n${passed.length} scenarios passed in ${((Date.now() - started) / 1000).toFixed(1)} s`);
 } catch (error) {

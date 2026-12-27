@@ -32,6 +32,8 @@ export type Summary = {
   orders_confirmed_today: number;
 };
 
+export type Changes = { messages: string; quotes: string; orders: string; held_ids: string[] };
+
 export const quotesApi = {
   list: (status?: QuoteStatus) =>
     api.get<QuoteListItem[]>(status ? `/api/v1/quotes?status=${status}` : "/api/v1/quotes"),
@@ -43,4 +45,5 @@ export const quotesApi = {
     }),
   reject: (id: string) => api.post<QuoteActionResult>(`/api/v1/quotes/${id}/reject`),
   summary: () => api.get<Summary>("/api/v1/summary"),
+  changes: () => api.get<Changes>("/api/v1/summary/changes"),
 };

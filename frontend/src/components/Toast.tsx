@@ -15,19 +15,38 @@ type Toast = {
 const SHOWN_MS = 4000;
 const SHOWN_WITH_ACTION_MS = 8000;
 
-const ToastContext = createContext<((toast: Toast) => void) | null>(null);
+/** A message nobody asked for: built when its turn comes, null if no longer needed. */
+type Later = () => Toast | null;
 
-/** One message at a time: a new one replaces the last. */
+const ToastContext = createContext<((toast: Toast | Later) => void) | null>(null);
+
+/** One message at a time: a new one replaces the last, a `Later` one waits for it to leave. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null);
   const [key, setKey] = useState(0);
-  const show = useCallback((next: Toast) => {
+  const current = useRef<Toast | null>(null);
+  const waiting = useRef<Later>(undefined);
+  const put = useCallback((next: Toast | null) => {
+    current.current = next;
     setToast(next);
     setKey((last) => last + 1);
   }, []);
+  const show = useCallback(
+    (next: Toast | Later) => {
+      if (typeof next !== "function") put(next);
+      else if (current.current) waiting.current = next;
+      else put(next());
+    },
+    [put],
+  );
+  function done(gone: Toast) {
+    if (current.current !== gone) return;
+    put(waiting.current?.() ?? null);
+    waiting.current = undefined;
+  }
 
   const message = toast && (
-    <Message key={key} toast={toast} onDone={() => setToast((now) => (now === toast ? null : now))} />
+    <Message key={key} toast={toast} onDone={() => done(toast)} />
   );
   const failed = toast?.tone === "error";
 
