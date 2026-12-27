@@ -19,6 +19,8 @@ export type CatalogItemInput = {
   tiers: { min_qty: number; unit_price: number }[];
 };
 
+export const CATALOG_KEY = ["catalog-items"];
+
 export const catalogApi = {
   list: () => api.get<CatalogItem[]>("/api/v1/catalog/items"),
   create: (item: CatalogItemInput) => api.post<CatalogItem>("/api/v1/catalog/items", item),

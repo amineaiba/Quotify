@@ -5,12 +5,12 @@ type Variant = "primary" | "secondary";
 type Size = "sm" | "md";
 
 const BASE =
-  "inline-flex items-center whitespace-nowrap justify-center rounded-lg border transition-colors duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55";
+  "inline-flex items-center whitespace-nowrap justify-center rounded-lg border transition-colors duration-150 not-disabled:active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55 aria-busy:cursor-progress";
 
 const VARIANT_CLASSES: Record<Variant, string> = {
   primary:
-    "border-accent bg-accent text-accent-on font-semibold hover:bg-accent-deep hover:border-accent-deep",
-  secondary: "border-line-strong bg-transparent font-medium hover:bg-surface-2",
+    "border-accent bg-accent text-accent-on font-semibold not-disabled:hover:bg-accent-deep not-disabled:hover:border-accent-deep aria-busy:bg-accent-deep",
+  secondary: "border-line-strong bg-transparent font-medium not-disabled:hover:bg-surface-2 aria-busy:bg-surface-2",
 };
 
 const SIZE_CLASSES: Record<Size, string> = {
@@ -36,7 +36,32 @@ export function Button({
   variant = "secondary",
   size = "md",
   className = "",
+  pending = false,
+  onClick,
+  children,
   ...props
-}: { variant?: Variant; size?: Size } & ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button type="button" className={classes(variant, size, className)} {...props} />;
+}: {
+  variant?: Variant;
+  size?: Size;
+  /** What the button says while its action runs. It keeps the focus but ignores presses. */
+  pending?: string | false;
+} & ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="button"
+      className={classes(variant, size, className)}
+      aria-busy={!!pending}
+      aria-disabled={!!pending}
+      onClick={pending ? (e) => e.preventDefault() : onClick}
+      {...props}
+    >
+      {pending && (
+        <span
+          aria-hidden="true"
+          className="me-2 size-4 shrink-0 rounded-full border-2 border-current border-e-transparent motion-safe:animate-spin"
+        />
+      )}
+      {pending || children}
+    </button>
+  );
 }
