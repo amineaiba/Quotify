@@ -24,6 +24,7 @@ Layer folders under `app/`: `models/`, `schemas/`, `services/`, `routers/`.
 One file per feature, same name in every layer — e.g. `models/catalog.py`,
 `schemas/catalog.py`, `services/catalog.py`, `routers/catalog.py`. Imports
 flow one way: `routers` → `services` → `models`.
+`services/catalog_csv.py` is the catalog as a CSV file (export, import preview, import), under `routers/catalog.py`.
 
 `app/llm/` is a package, not a layer — the only place a Gemini client gets
 created. `app/agent/` is the same: `graph.py` (LangGraph), `tools.py`,

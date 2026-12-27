@@ -74,6 +74,7 @@ Redesign:
 - [x] Settings page: general and agent settings
 - [x] Sidebar that collapses on large screens
 - [x] Clear feedback for every action: messages, undo, unsaved text
+- [x] Import and export prices as CSV, with a preview before saving
 
 Keep the catalog form simple here. Phase 2 changes it.
 
