@@ -1,3 +1,4 @@
+import type { OrderStatus } from "./orders";
 import type { QuoteStatus } from "./quotes";
 
 /** Shared text-input look, used by every form field in the app. */
@@ -23,4 +24,10 @@ export const quotePaper: Record<QuoteStatus, Paper> = {
   approved: "blue",
   auto_sent: "blue",
   rejected: "pink",
+};
+
+export const orderPaper: Record<OrderStatus, Paper> = {
+  confirmed: "yellow",
+  done: "blue",
+  cancelled: "pink",
 };

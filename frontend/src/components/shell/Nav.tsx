@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { useI18n } from "../../lib/i18n/I18nContext";
 import { quotesApi } from "../../lib/quotes";
 import { paperClass } from "../../lib/styles";
@@ -13,6 +13,7 @@ export const TOOLTIP =
 /** One list: a bottom bar on phones, a column on large screens. */
 export function Nav({ collapsed }: { collapsed: boolean }) {
   const { t } = useI18n();
+  const onOrders = useLocation().pathname.startsWith("/orders");
   const { data } = useQuery({ queryKey: ["summary"], queryFn: quotesApi.summary });
 
   return (
@@ -21,7 +22,7 @@ export function Nav({ collapsed }: { collapsed: boolean }) {
         <NavLink
           key={to}
           to={to}
-          className={`group relative min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-xs text-ink-3 -outline-offset-2 aria-[current=page]:font-semibold aria-[current=page]:text-accent lg:min-h-11 lg:flex-none lg:flex-row lg:gap-3 lg:rounded-lg lg:px-3 lg:text-[15px] lg:text-ink-2 lg:hover:bg-surface-2 lg:aria-[current=page]:bg-surface ${collapsed ? "lg:justify-center" : "lg:justify-start"} ${key === "settings" ? "hidden lg:flex" : "flex"}`}
+          className={`group relative min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-xs text-ink-3 -outline-offset-2 aria-[current=page]:font-semibold aria-[current=page]:text-accent lg:min-h-11 lg:flex-none lg:flex-row lg:gap-3 lg:rounded-lg lg:px-3 lg:text-[15px] lg:text-ink-2 lg:hover:bg-surface-2 lg:aria-[current=page]:bg-surface ${collapsed ? "lg:justify-center" : "lg:justify-start"} ${key === "settings" || key === "orders" ? "hidden lg:flex" : "flex"} ${key === "quotes" && onOrders ? "max-lg:font-semibold max-lg:text-accent max-lg:[&>svg]:stroke-[2.2]" : ""}`}
         >
           <Icon path={icon} className="group-aria-[current=page]:stroke-[2.2]" />
           <span className={`whitespace-nowrap ${collapsed ? TOOLTIP : ""}`}>{t.nav[key]}</span>
