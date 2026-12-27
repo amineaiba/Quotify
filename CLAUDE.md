@@ -75,14 +75,26 @@ a different one.
 
 ## Where things are
 
-- `docs/ROADMAP.md` — what's built, what's next, both tracks (AI + software)
+- `docs/ROADMAP.md` — the focus, what's built, and the next phases
 - `docs/ARCHITECTURE.md` — current stack, repo layout, data model, request
   flow
 - `docs/adr/` — why a hard-to-reverse decision was made, one file each
-- `docs/specs/` and `docs/plans/` — the design docs and implementation
-  plans that came out of each brainstorming session. This overrides the
-  `docs/superpowers/specs/` and `docs/superpowers/plans/` defaults some
-  skills use — always write here instead.
+- `docs/specs/` and `docs/plans/`: older design docs and plans, kept local.
+  New specs and tickets go to GitHub Issues.
 - `graphify-out/GRAPH_REPORT.md` — a map of the codebase. Read this first
   each session instead of scanning the whole codebase. Only read actual
   source files for what this report doesn't cover.
+
+## Agent skills
+
+### Issue tracker
+
+Specs and tickets live in GitHub Issues (`amineaiba/Quotify`), through the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels, names unchanged. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
