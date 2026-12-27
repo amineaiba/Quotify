@@ -11,7 +11,7 @@ export const LARGE = { width: 1280, height: 800 };
 export const passed = [];
 
 let browser;
-export const open = async () => (browser = await chromium.launch());
+export const open = async (options) => (browser = await chromium.launch(options));
 export const close = async () => browser?.close();
 
 export async function scenario(name, run) {
