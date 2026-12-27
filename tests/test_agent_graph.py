@@ -30,6 +30,7 @@ from tests.conftest import (
     seed_flyer,
 )
 
+
 def test_agent_reply_defaults_to_empty_lines():
     reply = AgentReply(status="needs_info", message="what quantity?")
     assert reply.lines == []
