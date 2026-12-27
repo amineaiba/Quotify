@@ -1,12 +1,12 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { setAccessToken } from "./api";
-import { authApi, type TokenPair } from "./auth";
-
-const REFRESH_TOKEN_KEY = "quotify-refresh-token";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { endSession, hasSession, onSessionEnded, startSession } from "./api";
+import { authApi } from "./auth";
 
 type AuthState = {
+  /** There is a stored session. The first request renews it, or ends it when the server refuses. */
   isAuthenticated: boolean;
-  isLoading: boolean;
+  /** Left on purpose, so the next login does not reopen the last page. */
+  hasLoggedOut: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (fields: { email: string; password: string; name: string }) => Promise<void>;
   logout: () => Promise<void>;
@@ -14,42 +14,15 @@ type AuthState = {
 
 const AuthContext = createContext<AuthState | null>(null);
 
-function persistSession(tokens: TokenPair) {
-  setAccessToken(tokens.access_token);
-  localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refresh_token);
-}
-
-function clearSession() {
-  setAccessToken(null);
-  localStorage.removeItem(REFRESH_TOKEN_KEY);
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isLoading, setIsLoading] = useState(() => localStorage.getItem(REFRESH_TOKEN_KEY) !== null);
+  const [isAuthenticated, setIsAuthenticated] = useState(hasSession);
+  const [hasLoggedOut, setHasLoggedOut] = useState(false);
 
-  const refreshStarted = useRef(false);
-
-  // On load, trade a stored refresh token for a fresh session instead of forcing re-login.
-  // Refresh tokens are one-time use: the ref stops StrictMode (dev) from sending it twice.
-  useEffect(() => {
-    if (refreshStarted.current) return;
-    refreshStarted.current = true;
-    const stored = localStorage.getItem(REFRESH_TOKEN_KEY);
-    if (!stored) return;
-    authApi
-      .refresh(stored)
-      .then((tokens) => {
-        persistSession(tokens);
-        setIsAuthenticated(true);
-      })
-      .catch(clearSession)
-      .finally(() => setIsLoading(false));
-  }, []);
+  useEffect(() => onSessionEnded(() => setIsAuthenticated(false)), []);
 
   async function login(email: string, password: string) {
-    const tokens = await authApi.login(email, password);
-    persistSession(tokens);
+    startSession(await authApi.login(email, password));
+    setHasLoggedOut(false);
     setIsAuthenticated(true);
   }
 
@@ -59,14 +32,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function logout() {
-    const stored = localStorage.getItem(REFRESH_TOKEN_KEY);
-    clearSession();
+    const stored = endSession();
+    setHasLoggedOut(true);
     setIsAuthenticated(false);
     if (stored) await authApi.logout(stored).catch(() => {});
   }
 
   return (
-    <AuthContext.Provider value={{ isAuthenticated, isLoading, login, register, logout }}>
+    <AuthContext.Provider value={{ isAuthenticated, hasLoggedOut, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );

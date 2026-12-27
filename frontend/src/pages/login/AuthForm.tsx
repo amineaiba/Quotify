@@ -1,6 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { Button } from "../../components/Button";
 import { useAuth } from "../../lib/AuthContext";
 import { useI18n } from "../../lib/i18n/I18nContext";
@@ -13,11 +12,9 @@ export function AuthForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const { login, register } = useAuth();
-  const navigate = useNavigate();
 
   const mutation = useMutation({
     mutationFn: () => (isSignup ? register({ name, email, password }) : login(email, password)),
-    onSuccess: () => navigate("/home"),
   });
   const action = isSignup ? t.auth.signUp : t.auth.signIn;
 
