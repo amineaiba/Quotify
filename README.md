@@ -4,7 +4,7 @@
 
 # Quotify
 
-**An AI agent that answers clients on WhatsApp, writes their price quote, and asks the owner when it is not sure.**
+**An AI agent that sends price quotes on WhatsApp, and asks the owner when it is not sure.**
 
 [![CI](https://github.com/amineaiba/Quotify/actions/workflows/ci.yml/badge.svg)](https://github.com/amineaiba/Quotify/actions/workflows/ci.yml)
 ![FastAPI](https://img.shields.io/badge/FastAPI-Python_3.12+-2340c7)
@@ -50,14 +50,14 @@ All data is fake.
 ## How it works
 
 ```mermaid
+%%{init: {"flowchart": {"rankSpacing": 28}}}%%
 flowchart TD
-    A[Client writes on WhatsApp] --> B[Agent finds the item<br>and calculates the price]
-    B --> C{Is the agent sure?}
-    C -->|Yes| E[Quote sent to the client]
-    C -->|No| D[Owner checks the reply<br>and can change the price]
+    A[Client asks for a price] --> B[Agent writes a quote]
+    B --> C{Sure?}
+    C -->|Yes| E[Quote sent]
+    C -->|No| D[Owner checks it]
     D --> E
-    E --> F[Client says ok]
-    F --> G[Order in the dashboard]
+    E -->|Client says ok| F[Order created]
 ```
 
 The backend is FastAPI with PostgreSQL and pgvector. The agent is a LangGraph loop that calls Gemini.
