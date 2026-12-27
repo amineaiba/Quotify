@@ -47,11 +47,15 @@ export async function visit(page, path) {
   await ready(page);
 }
 
-export async function login(page) {
-  await page.goto(`${APP}/login`);
+export async function fillLogin(page) {
   await page.locator('input[type="email"]').fill("owner@example.com");
   await page.locator('input[type="password"]').fill("e2e-password");
   await page.locator('form button[type="submit"]').click();
+}
+
+export async function login(page) {
+  await page.goto(`${APP}/login`);
+  await fillLogin(page);
   await page.waitForURL("**/home");
   await ready(page);
 }
