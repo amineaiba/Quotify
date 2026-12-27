@@ -111,11 +111,61 @@ def number(value: int) -> str:
     return f"{value:,}".replace(",", " ")
 
 
+# The README demo: calls and answers of the real model, kept word for word.
+# A price names its search by position, because ids change with each new database.
+RECORDED = {
+    "salam khouya, chhal 500 flyers A5 w cartes de visite ?": (
+        [("search", "flyers A5"), ("search", "cartes de visite"), ("price", 0, 500)],
+        "Wa alaykoum essalam khouya.\n\n500 Flyer A5 recto-verso: 9500 DA\n\n"
+        "Shhal rak hab men carte de visite ta3ek?",
+    ),
+    "200": (
+        [
+            ("search", "flyers A5"),
+            ("search", "cartes de visite"),
+            ("price", 0, 500),
+            ("price", 1, 200),
+        ],
+        "500 Flyer A5 recto-verso: 9500 DA\n200 Carte de visite: 1600 DA\n\nTotal: 11100 DA",
+    ),
+    "ok c bon, on y va": (
+        [("confirm",)],
+        "C'est bon, votre commande est confirmée ! Saha khouya.",
+    ),
+    "slm, chhal 12 m² ta3 banderole ?": (
+        [("search", "banderole"), ("price", 0, 12)],
+        "Wa alaykoum assalam,\n\n12 m² ta3 banderole imprimée: 15600 DA\n\nTotal: 15600 DA",
+    ),
+    "tdirli remise 20% ?": (
+        [("ask", "remise 20%")],
+        "Je demande au responsable pour la réduction.",
+    ),
+}
+
+
+def recorded_step(text: str, results: list[types.FunctionResponse]) -> types.Part:
+    steps, answer = RECORDED[text]
+    if len(results) == len(steps):
+        return say(answer)
+    match steps[len(results)]:
+        case ("search", message):
+            return call("search_catalog", message=message)
+        case ("price", search, quantity):
+            item = results[search].response["items"][0]
+            return call("calc_price", item_id=item["id"], quantity=quantity)
+        case ("ask", question):
+            return call("ask_owner", question=question)
+    return call("confirm_order")
+
+
 def next_step(history: list[types.Content]) -> types.Part:
     """Scripted model: decides from the client's last text and the tool results after it."""
     last = max(i for i, c in enumerate(history) if c.role == "user" and c.parts[0].text)
-    text = history[last].parts[0].text.lower()
+    text = history[last].parts[0].text
     results = [p.function_response for c in history[last:] for p in c.parts if p.function_response]
+    if text in RECORDED:
+        return recorded_step(text, results)
+    text = text.lower()
     quantity = re.search(r"\b\d+\b", text)
 
     if not results:
@@ -140,9 +190,7 @@ def next_step(history: list[types.Content]) -> types.Part:
         total = number(response["total"])
         return say(
             f"Salam, {number(response['quantity'])} × {response['name']} : {total} DA.\n"
-            f"Total : {total} DA.",
-            # A deadline is not in the catalog, so the README demo gets a held reply.
-            55 if "demain" in text else 95,
+            f"Total : {total} DA."
         )
     return say("C'est confirmé, merci !")
 
@@ -161,6 +209,34 @@ gemini = SimpleNamespace(aio=SimpleNamespace(models=FakeModels()))
 app.agent.graph.get_client = app.llm.embeddings.get_client = lambda: gemini
 for module in (app.routers.quotes, app.routers.webhooks.whatsapp, app.services.conversation):
     module.send_message = record_message
+
+
+# --- Agent steps, for the README demo ---------------------------------------
+
+STEPS: list[dict] = []
+real_dispatch = app.agent.graph.dispatch
+real_prices_match = app.agent.graph.prices_match
+
+
+async def record_dispatch(session, name: str, args: dict, *ids) -> dict:
+    result = await real_dispatch(session, name, args, *ids)
+    STEPS.append({"name": name, "args": args, "result": result})
+    return result
+
+
+def record_check(*args) -> bool:
+    matches = real_prices_match(*args)
+    STEPS.append({"name": "check", "result": matches})
+    return matches
+
+
+app.agent.graph.dispatch = record_dispatch
+app.agent.graph.prices_match = record_check
+
+
+@api.get("/_e2e/steps")
+async def steps() -> list[dict]:
+    return STEPS
 
 
 # --- Database ---------------------------------------------------------------
