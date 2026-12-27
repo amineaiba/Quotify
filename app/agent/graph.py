@@ -64,7 +64,7 @@ def messages_to_history(messages: list[Message]) -> list[types.Content]:
 
 
 async def call_model(state: AgentState, config: RunnableConfig) -> dict:
-    response = get_client().models.generate_content(
+    response = await get_client().aio.models.generate_content(
         model=get_settings().agent_model,
         contents=state["history"],
         config=types.GenerateContentConfig(

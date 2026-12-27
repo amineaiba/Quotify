@@ -1,5 +1,6 @@
 import uuid
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 
 import pytest_asyncio
 from google.genai import types
@@ -149,13 +150,13 @@ class _GraphFakeModels:
     def __init__(self, responses: list[types.Content]) -> None:
         self._responses = iter(responses)
 
-    def generate_content(self, **kwargs):
+    async def generate_content(self, **kwargs):
         return _GraphFakeResponse(next(self._responses))
 
 
 class GraphFakeClient:
     def __init__(self, responses: list[types.Content]) -> None:
-        self.models = _GraphFakeModels(responses)
+        self.aio = SimpleNamespace(models=_GraphFakeModels(responses))
 
 
 async def make_business(session: AsyncSession, **overrides) -> Business:

@@ -14,7 +14,7 @@ async def search_catalog(
 ) -> list[CatalogItem]:
     """Top k catalog items closest in meaning to `message`, best match first —
     scoped to one business's catalog, never another's."""
-    [query_vector] = embed([message], "RETRIEVAL_QUERY")
+    [query_vector] = await embed([message], "RETRIEVAL_QUERY")
 
     # cosine_distance: smaller = closer. DESC here would return the worst matches.
     stmt = (
@@ -53,7 +53,7 @@ async def get_item(
 async def create_item(
     session: AsyncSession, business_id: uuid.UUID, data: CatalogItemWrite
 ) -> CatalogItem:
-    [vector] = embed([data.name], "RETRIEVAL_DOCUMENT")
+    [vector] = await embed([data.name], "RETRIEVAL_DOCUMENT")
     item = CatalogItem(
         business_id=business_id,
         name=data.name,
@@ -75,7 +75,7 @@ async def update_item(
         return None
 
     if item.name != data.name:
-        [vector] = embed([data.name], "RETRIEVAL_DOCUMENT")
+        [vector] = await embed([data.name], "RETRIEVAL_DOCUMENT")
         item.embedding = vector
 
     item.name = data.name

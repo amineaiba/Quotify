@@ -10,7 +10,7 @@ from tests.conftest import make_business
 FAKE_VECTOR = [0.1] * EMBED_DIM
 
 
-def fake_embed(texts: list[str], task_type: str) -> list[list[float]]:
+async def fake_embed(texts: list[str], task_type: str) -> list[list[float]]:
     return [FAKE_VECTOR for _ in texts]
 
 
@@ -74,10 +74,12 @@ async def test_update_item_reembeds_only_on_name_change(session, monkeypatch):
         CatalogItemWrite(name="A", unit="u", tiers=[{"min_qty": 1, "unit_price": 1}]),
     )
     calls = []
-    monkeypatch.setattr(
-        "app.services.catalog.embed",
-        lambda texts, task_type: calls.append(texts) or [FAKE_VECTOR for _ in texts],
-    )
+
+    async def recording_embed(texts, task_type):
+        calls.append(texts)
+        return [FAKE_VECTOR for _ in texts]
+
+    monkeypatch.setattr("app.services.catalog.embed", recording_embed)
 
     # same name, different price — no re-embed
     await update_item(
