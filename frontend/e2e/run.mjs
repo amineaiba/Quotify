@@ -68,10 +68,9 @@ try {
   // A fresh browser: many dev-server pages run Chromium out of resources.
   await close();
   await open();
-  // Neither reads what the other changes.
-  const pairs = await Promise.allSettled([session(), write()]);
-  for (const result of pairs) if (result.status === "rejected") throw result.reason;
-  await live();
+  // They use different clients, so they run side by side.
+  const last = await Promise.allSettled([live(), session().then(write)]);
+  for (const result of last) if (result.status === "rejected") throw result.reason;
 
   console.log(`\n${passed.length} scenarios passed in ${((Date.now() - started) / 1000).toFixed(1)} s`);
 } catch (error) {
