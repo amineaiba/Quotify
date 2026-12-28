@@ -13,9 +13,7 @@ import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from types import SimpleNamespace
 
-from google.genai import errors
 from sqlalchemy import select
 
 import app.agent.graph
@@ -26,6 +24,7 @@ from app.models.conversation import Sender
 from app.models.order import Order
 from app.models.quote import Quote, QuoteStatus
 from app.services.conversation import save_message
+from evals._gemini import install_patient_client
 from evals.multi_item_eval import _make_conversation, seed_business_and_catalog
 
 CATALOG = [
@@ -35,12 +34,10 @@ CATALOG = [
 ]
 
 
-SECONDS_BETWEEN_CALLS = 4.5
 TOOL_CALLS: list[str] = []
 SENT: dict[str, str] = {}
 
 real_dispatch = app.agent.graph.dispatch
-real_client = app.agent.graph.get_client
 
 
 async def fake_send_message(phone_number_id: str, to: str, text: str) -> None:
@@ -54,18 +51,9 @@ async def recorded_dispatch(session, name, args, *ids) -> dict:
     return result
 
 
-async def patient_generate(**kwargs):
-    """Waits before each call, and tries again when the limit is still reached."""
-    await asyncio.sleep(SECONDS_BETWEEN_CALLS)
+def _record_repair(kwargs: dict) -> None:
     if (kwargs["contents"][-1].parts[0].text or "").startswith("[Automatic check"):
         TOOL_CALLS.append("--- the code check asked for a repair ---")
-    for wait in (5, 15, 30, None):
-        try:
-            return await real_client().aio.models.generate_content(**kwargs)
-        except errors.APIError as err:
-            if wait is None or err.code not in (429, 500, 503):
-                raise
-            await asyncio.sleep(wait)
 
 
 @dataclass
@@ -187,8 +175,7 @@ async def main() -> bool:
     started = time.monotonic()
     webhook.send_message = fake_send_message
     app.agent.graph.dispatch = recorded_dispatch
-    models = SimpleNamespace(generate_content=patient_generate)
-    app.agent.graph.get_client = lambda: SimpleNamespace(aio=SimpleNamespace(models=models))
+    install_patient_client(on_call=_record_repair)
 
     async with async_session_factory() as session:
         business_id = (await seed_business_and_catalog(session, CATALOG)).id

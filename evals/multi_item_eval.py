@@ -19,6 +19,7 @@ from app.llm.embeddings import embed
 from app.models.business import Business, Client
 from app.models.catalog import CatalogItem, CatalogItemTier
 from app.models.conversation import Channel, Conversation
+from evals._gemini import install_patient_client
 
 logger = logging.getLogger(__name__)
 
@@ -90,15 +91,12 @@ async def run_case(session: AsyncSession, business: Business, case: dict) -> boo
 
 
 async def main(verbose: bool) -> None:
+    install_patient_client()
     correct = 0
     async with async_session_factory() as session:
         business = await seed_business_and_catalog(session, CATALOG)
         try:
             for i, case in enumerate(CASES):
-                if i > 0:
-                    # stays under Gemini's free-tier rate limit (15 requests/min) —
-                    # each case makes 2+ real calls.
-                    await asyncio.sleep(10)
                 logger.info("--- case %d/%d: %r ---", i + 1, len(CASES), case["text"])
                 ok = await run_case(session, business, case)
                 correct += 1 if ok else 0
@@ -108,9 +106,7 @@ async def main(verbose: bool) -> None:
             business = await session.get(Business, business.id)
             await session.delete(business)
             await session.commit()
-    logger.info(
-        "multi_item accuracy = %.2f   (%d/%d)", correct / len(CASES), correct, len(CASES)
-    )
+    logger.info("multi_item accuracy = %.2f   (%d/%d)", correct / len(CASES), correct, len(CASES))
 
 
 if __name__ == "__main__":
