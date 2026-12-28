@@ -56,3 +56,15 @@ async def test_fails_open_when_redis_unreachable(monkeypatch):
     monkeypatch.setattr(rate_limit, "get_redis_client", lambda: fake)
 
     assert await rate_limit.is_rate_limited(uuid.uuid4()) is False
+
+
+async def test_reuses_client_within_same_loop_and_closes_cleanly():
+    await rate_limit.close_redis_client()
+    first = rate_limit.get_redis_client()
+    second = rate_limit.get_redis_client()
+    assert first is second
+
+    await rate_limit.close_redis_client()
+    third = rate_limit.get_redis_client()
+    assert third is not first
+    await rate_limit.close_redis_client()

@@ -298,9 +298,25 @@ async def test_held_reply_without_price_can_be_approved(client, session, monkeyp
     assert sent == ["oui, demain"]
 
 
-async def test_approve_rejects_empty_message(client, session):
+@pytest.mark.parametrize("message", ["", "   "])
+async def test_approve_rejects_empty_message(client, session, message):
     headers, _, quote = await _pending_quote(client, session, [])
     response = await client.post(
-        f"/api/v1/quotes/{quote.id}/approve", json={"message": ""}, headers=headers
+        f"/api/v1/quotes/{quote.id}/approve", json={"message": message}, headers=headers
     )
     assert response.status_code == 422
+
+
+async def test_approve_quote_race_allows_only_one_winner(client, session, monkeypatch):
+    headers, _, quote = await _pending_quote(client, session, [])
+    sent = _mute_whatsapp(monkeypatch)
+
+    first = await client.post(
+        f"/api/v1/quotes/{quote.id}/approve", json={"message": "oui"}, headers=headers
+    )
+    second = await client.post(
+        f"/api/v1/quotes/{quote.id}/approve", json={"message": "oui"}, headers=headers
+    )
+
+    assert (first.status_code, second.status_code) == (200, 409)
+    assert sent == ["oui"]

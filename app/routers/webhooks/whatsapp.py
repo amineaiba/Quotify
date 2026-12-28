@@ -44,7 +44,7 @@ async def verify_webhook(
     """One-time handshake Meta does when the webhook URL is registered."""
     settings = get_settings()
     if hub_mode != "subscribe" or not hmac.compare_digest(
-        hub_verify_token, settings.meta_verify_token
+        hub_verify_token.encode(), settings.meta_verify_token.encode()
     ):
         raise HTTPException(status_code=403, detail="verify token mismatch")
     return Response(content=hub_challenge, media_type="text/plain")
@@ -67,7 +67,8 @@ async def receive_webhook(
     try:
         payload = WebhookPayload.model_validate_json(raw_body)
     except ValidationError as exc:
-        raise HTTPException(status_code=400, detail="invalid payload") from exc
+        logger.warning("ignoring webhook payload with unexpected shape: %s", exc)
+        return {"status": "ignored"}
     inbound_messages = extract_text_messages(payload)
 
     for inbound in inbound_messages:

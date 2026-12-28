@@ -95,14 +95,25 @@ async def test_get_handshake_rejects_wrong_mode(client):
     assert response.status_code == 403
 
 
-async def test_post_rejects_malformed_payload(client):
-    body_bytes = b'{"entry": "not-a-list"}'
-    response = await client.post(
+async def test_get_handshake_rejects_non_ascii_token(client):
+    response = await client.get(
         "/api/v1/webhooks/whatsapp",
-        content=body_bytes,
-        headers={"X-Hub-Signature-256": _sign(body_bytes), "Content-Type": "application/json"},
+        params={"hub.mode": "subscribe", "hub.verify_token": "é", "hub.challenge": "abc123"},
     )
-    assert response.status_code == 400
+    assert response.status_code == 403
+
+
+async def test_post_ignores_malformed_payload_with_warning(client, caplog):
+    body_bytes = b'{"entry": "not-a-list"}'
+    with caplog.at_level(logging.WARNING):
+        response = await client.post(
+            "/api/v1/webhooks/whatsapp",
+            content=body_bytes,
+            headers={"X-Hub-Signature-256": _sign(body_bytes), "Content-Type": "application/json"},
+        )
+    assert response.status_code == 200
+    assert response.json() == {"status": "ignored"}
+    assert any("unexpected shape" in r.message for r in caplog.records)
 
 
 async def test_post_rejects_bad_signature(client, session):

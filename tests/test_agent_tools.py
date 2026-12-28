@@ -117,11 +117,21 @@ async def test_dispatch_confirm_order_already_confirmed_returns_error(session):
 
 
 async def test_dispatch_rejects_invalid_tool_args_without_crashing(session):
+    assert await dispatch(session, "search_catalog", None) == {"error": "InvalidArgs"}
     assert await dispatch(session, "search_catalog", {}) == {"error": "InvalidArgs"}
     assert await dispatch(session, "search_catalog", {"message": "flyer", "k": True}) == {
         "error": "InvalidArgs"
     }
+    assert await dispatch(session, "calc_price", None) == {"error": "InvalidArgs"}
     assert await dispatch(session, "calc_price", {"item_id": "abc"}) == {"error": "InvalidArgs"}
     assert await dispatch(session, "calc_price", {"item_id": "abc", "quantity": 0}) == {
         "error": "InvalidArgs"
+    }
+    assert await dispatch(session, "calc_price", {"item_id": "abc", "quantity": 2.5}) == {
+        "error": "InvalidArgs"
+    }
+    # Whole-number floats pass validation and reach the UUID/lookup step.
+    assert await dispatch(session, "calc_price", {"item_id": "not-a-uuid", "quantity": 5.0}) == {
+        "error": "ItemNotFound",
+        "item_id": "not-a-uuid",
     }

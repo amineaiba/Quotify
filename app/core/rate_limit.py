@@ -29,10 +29,11 @@ def get_redis_client() -> redis.Redis:
 
 async def close_redis_client() -> None:
     global _client, _client_loop
-    if _client is not None:
-        await _client.aclose()
-        _client = None
-        _client_loop = None
+    client, loop = _client, _client_loop
+    _client = None
+    _client_loop = None
+    if client is not None and (loop is None or not loop.is_closed()):
+        await client.aclose()
 
 
 async def is_rate_limited(conversation_id: uuid.UUID) -> bool:
