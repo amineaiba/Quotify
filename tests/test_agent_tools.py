@@ -114,3 +114,14 @@ async def test_dispatch_confirm_order_already_confirmed_returns_error(session):
     result = await dispatch(session, "confirm_order", {}, conversation.id)
 
     assert result == {"error": "AlreadyConfirmed"}
+
+
+async def test_dispatch_rejects_invalid_tool_args_without_crashing(session):
+    assert await dispatch(session, "search_catalog", {}) == {"error": "InvalidArgs"}
+    assert await dispatch(session, "search_catalog", {"message": "flyer", "k": True}) == {
+        "error": "InvalidArgs"
+    }
+    assert await dispatch(session, "calc_price", {"item_id": "abc"}) == {"error": "InvalidArgs"}
+    assert await dispatch(session, "calc_price", {"item_id": "abc", "quantity": 0}) == {
+        "error": "InvalidArgs"
+    }

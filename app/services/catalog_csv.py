@@ -40,12 +40,12 @@ def _clean(text: str) -> str:
 
 
 def _escape(cell: str) -> str:
-    return f"'{cell}" if cell.lstrip("'").startswith(FORMULA_STARTS) else cell
+    return f"'{cell}" if cell.lstrip("' \t\r\n").startswith(FORMULA_STARTS) else cell
 
 
 def _unescape(cell: str) -> str:
     """Exactly undoes `_escape`, so an exported file imports with no change."""
-    escaped = cell.startswith("'") and cell.lstrip("'").startswith(FORMULA_STARTS)
+    escaped = cell.startswith("'") and cell.lstrip("' \t\r\n").startswith(FORMULA_STARTS)
     return cell[1:] if escaped else cell
 
 

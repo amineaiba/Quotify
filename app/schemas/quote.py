@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, PositiveInt
+from pydantic import BaseModel, Field, PositiveInt
 
 from app.models.quote import HoldReason, QuoteStatus
 from app.schemas.conversation import ClientOut
@@ -22,7 +22,7 @@ class QuoteListItem(BaseModel):
 
 
 class QuoteApproveRequest(BaseModel):
-    message: str
+    message: str = Field(min_length=1, max_length=4096)
     line_totals: list[PositiveInt] | None = None
 
 

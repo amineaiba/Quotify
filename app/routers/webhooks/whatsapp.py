@@ -1,8 +1,10 @@
+import hmac
 import logging
 from datetime import datetime
 
 import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
+from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -41,7 +43,9 @@ async def verify_webhook(
 ) -> Response:
     """One-time handshake Meta does when the webhook URL is registered."""
     settings = get_settings()
-    if hub_verify_token != settings.meta_verify_token:
+    if hub_mode != "subscribe" or not hmac.compare_digest(
+        hub_verify_token, settings.meta_verify_token
+    ):
         raise HTTPException(status_code=403, detail="verify token mismatch")
     return Response(content=hub_challenge, media_type="text/plain")
 
@@ -60,7 +64,10 @@ async def receive_webhook(
     if not verify_signature(raw_body, header_sig, settings.meta_app_secret):
         raise HTTPException(status_code=401, detail="bad signature")
 
-    payload = WebhookPayload.model_validate_json(raw_body)
+    try:
+        payload = WebhookPayload.model_validate_json(raw_body)
+    except ValidationError as exc:
+        raise HTTPException(status_code=400, detail="invalid payload") from exc
     inbound_messages = extract_text_messages(payload)
 
     for inbound in inbound_messages:

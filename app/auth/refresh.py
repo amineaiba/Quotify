@@ -52,6 +52,9 @@ async def rotate_refresh_token(session: AsyncSession, raw_token: str) -> tuple[B
         raise InvalidRefreshToken()
 
     business = await session.get(Business, business_id)
+    if business is None or not business.is_active:
+        await session.commit()
+        raise InvalidRefreshToken()
     new_raw_token = await create_refresh_token(session, business_id)
 
     return business, new_raw_token

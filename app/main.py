@@ -1,4 +1,5 @@
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -6,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.core.rate_limit import close_redis_client
 from app.db.session import get_session
 from app.routers.agent import router as agent_router
 from app.routers.auth import router as auth_router
@@ -23,7 +25,14 @@ logging.basicConfig(
 
 logging.getLogger("app").setLevel(logging.DEBUG)
 
-app = FastAPI(title="Quotify")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    yield
+    await close_redis_client()
+
+
+app = FastAPI(title="Quotify", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

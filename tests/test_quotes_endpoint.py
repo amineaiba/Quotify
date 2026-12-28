@@ -296,3 +296,11 @@ async def test_held_reply_without_price_can_be_approved(client, session, monkeyp
     assert response.status_code == 200
     assert response.json()["subtotal"] is None
     assert sent == ["oui, demain"]
+
+
+async def test_approve_rejects_empty_message(client, session):
+    headers, _, quote = await _pending_quote(client, session, [])
+    response = await client.post(
+        f"/api/v1/quotes/{quote.id}/approve", json={"message": ""}, headers=headers
+    )
+    assert response.status_code == 422

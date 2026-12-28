@@ -16,9 +16,12 @@ class CatalogItemOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+MAX_INT4 = 2**31 - 1
+
+
 class CatalogItemTierIn(BaseModel):
-    min_qty: int = Field(gt=0)
-    unit_price: int = Field(gt=0)
+    min_qty: int = Field(gt=0, le=MAX_INT4)
+    unit_price: int = Field(gt=0, le=MAX_INT4)
 
 
 class CatalogItemTierOut(BaseModel):

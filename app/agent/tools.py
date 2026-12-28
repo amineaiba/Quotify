@@ -16,7 +16,7 @@ from app.services.catalog import search_catalog
 from app.services.orders import confirm_order
 from app.services.pricing import calc_price
 
-#describing the tools :
+# describing the tools :
 TOOLS = types.Tool(
     function_declarations=[
         types.FunctionDeclaration(
@@ -78,21 +78,35 @@ async def dispatch(
 ) -> dict:
     try:
         if name == "search_catalog":
-            items = await search_catalog(session, business_id, **args)
+            message = args.get("message")
+            if not isinstance(message, str) or not message.strip():
+                return {"error": "InvalidArgs"}
+            raw_k = args.get("k", 3)
+            if isinstance(raw_k, bool) or not isinstance(raw_k, int):
+                return {"error": "InvalidArgs"}
+            k = max(1, min(raw_k, 20))
+            items = await search_catalog(session, business_id, message, k=k)
             return {
-                "items": [
-                    CatalogItemOut.model_validate(i).model_dump(mode="json") for i in items
-                ]
+                "items": [CatalogItemOut.model_validate(i).model_dump(mode="json") for i in items]
             }
         if name == "calc_price":
+            raw_id = args.get("item_id")
+            quantity = args.get("quantity")
+            if (
+                not isinstance(raw_id, str)
+                or isinstance(quantity, bool)
+                or not isinstance(quantity, int)
+                or quantity <= 0
+            ):
+                return {"error": "InvalidArgs"}
             # item_id arrives as a string — the LLM only speaks JSON.
             try:
-                item_id = uuid.UUID(args["item_id"])
+                item_id = uuid.UUID(raw_id)
             except ValueError:
-                return {"error": "ItemNotFound", "item_id": args["item_id"]}
-            return (
-                await calc_price(session, business_id, item_id, args["quantity"])
-            ).model_dump(mode="json")
+                return {"error": "ItemNotFound", "item_id": raw_id}
+            return (await calc_price(session, business_id, item_id, quantity)).model_dump(
+                mode="json"
+            )
         if name == "confirm_order":
             if conversation_id is None:
                 return {"error": "NoConfirmableQuote"}

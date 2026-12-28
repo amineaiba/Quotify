@@ -36,7 +36,7 @@ The agent is the same for every business. Only the owner's setup changes:
 - [x] Business accounts: sign up, log in, refresh, log out
 - [x] Catalog create, read, update and delete
 - [x] WhatsApp webhook: signature check, no duplicate messages, reply in the background
-- [x] Guardrails: confidence score and rate limit hold a reply for review
+- [x] Guardrails: clear hold rules and rate limit hold a reply for review
 - [x] Review endpoints: list, approve, reject
 - [x] Order endpoints: list, read, change status
 - [x] Write to a client on WhatsApp, and pause the agent for one conversation
