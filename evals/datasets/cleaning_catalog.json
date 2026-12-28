@@ -1,0 +1,67 @@
+[
+  {
+    "name": "Lavage tapis standard",
+    "unit": "tapis",
+    "tiers": [
+      {"min_qty": 1, "unit_price": 1500},
+      {"min_qty": 3, "unit_price": 1200},
+      {"min_qty": 6, "unit_price": 1000}
+    ]
+  },
+  {
+    "name": "Nettoyage canape par place",
+    "unit": "place",
+    "tiers": [
+      {"min_qty": 1, "unit_price": 800},
+      {"min_qty": 5, "unit_price": 650}
+    ]
+  },
+  {
+    "name": "Nettoyage matelas desinfection",
+    "unit": "matelas",
+    "tiers": [
+      {"min_qty": 1, "unit_price": 2500},
+      {"min_qty": 3, "unit_price": 2000}
+    ]
+  },
+  {
+    "name": "Lavage interieur voiture",
+    "unit": "voiture",
+    "tiers": [
+      {"min_qty": 1, "unit_price": 3500},
+      {"min_qty": 3, "unit_price": 3000}
+    ]
+  },
+  {
+    "name": "Nettoyage vitres fenetre",
+    "unit": "fenetre",
+    "tiers": [
+      {"min_qty": 2, "unit_price": 400},
+      {"min_qty": 6, "unit_price": 300}
+    ]
+  },
+  {
+    "name": "Nettoyage bureau complet",
+    "unit": "bureau",
+    "tiers": [
+      {"min_qty": 1, "unit_price": 4500},
+      {"min_qty": 4, "unit_price": 3800}
+    ]
+  },
+  {
+    "name": "Nettoyage chaise tissu",
+    "unit": "chaise",
+    "tiers": [
+      {"min_qty": 4, "unit_price": 350},
+      {"min_qty": 10, "unit_price": 250}
+    ]
+  },
+  {
+    "name": "Nettoyage fauteuil individuel",
+    "unit": "fauteuil",
+    "tiers": [
+      {"min_qty": 1, "unit_price": 1200},
+      {"min_qty": 3, "unit_price": 1000}
+    ]
+  }
+]
