@@ -3,7 +3,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import InvalidLineTotals, MessageTotalMismatch, QuoteNotPending
@@ -179,19 +179,40 @@ async def approve_quote(
         _, stated_total = _stated_prices(message)
         if not _mentions_amount(message, total) or stated_total not in (None, total):
             raise MessageTotalMismatch()
+    values: dict = {
+        "final_message": message,
+        "status": QuoteStatus.approved,
+        "reviewed_at": datetime.now(UTC),
+    }
     if line_totals is not None and lines:
-        quote.lines = lines
-    quote.final_message = message
-    quote.status = QuoteStatus.approved
-    quote.reviewed_at = datetime.now(UTC)
+        values["lines"] = lines
+    # Atomic status check prevents concurrent approvals from double-sending.
+    updated_id = (
+        await session.execute(
+            update(Quote)
+            .where(Quote.id == quote.id, Quote.status == QuoteStatus.pending)
+            .values(**values)
+            .returning(Quote.id)
+        )
+    ).scalar_one_or_none()
+    if updated_id is None:
+        raise QuoteNotPending()
     await session.commit()
+    await session.refresh(quote)
     return quote
 
 
 async def reject_quote(session: AsyncSession, quote: Quote) -> Quote:
-    if quote.status != QuoteStatus.pending:
+    updated_id = (
+        await session.execute(
+            update(Quote)
+            .where(Quote.id == quote.id, Quote.status == QuoteStatus.pending)
+            .values(status=QuoteStatus.rejected, reviewed_at=datetime.now(UTC))
+            .returning(Quote.id)
+        )
+    ).scalar_one_or_none()
+    if updated_id is None:
         raise QuoteNotPending()
-    quote.status = QuoteStatus.rejected
-    quote.reviewed_at = datetime.now(UTC)
     await session.commit()
+    await session.refresh(quote)
     return quote

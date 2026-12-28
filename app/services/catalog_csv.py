@@ -39,13 +39,19 @@ def _clean(text: str) -> str:
     return unicodedata.normalize("NFC", text).strip()
 
 
+def _needs_escape(cell: str) -> bool:
+    return cell.lstrip("'").startswith(FORMULA_STARTS) or cell.lstrip("' \t\r\n").startswith(
+        FORMULA_STARTS
+    )
+
+
 def _escape(cell: str) -> str:
-    return f"'{cell}" if cell.lstrip("'").startswith(FORMULA_STARTS) else cell
+    return f"'{cell}" if _needs_escape(cell) else cell
 
 
 def _unescape(cell: str) -> str:
     """Exactly undoes `_escape`, so an exported file imports with no change."""
-    escaped = cell.startswith("'") and cell.lstrip("'").startswith(FORMULA_STARTS)
+    escaped = cell.startswith("'") and _needs_escape(cell)
     return cell[1:] if escaped else cell
 
 

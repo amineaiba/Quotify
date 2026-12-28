@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import uuid
 
@@ -10,9 +11,29 @@ logger = logging.getLogger(__name__)
 
 RATE_LIMIT_WINDOW_SECONDS = 3600
 
+_client: redis.Redis | None = None
+_client_loop: asyncio.AbstractEventLoop | None = None
+
 
 def get_redis_client() -> redis.Redis:
-    return redis.from_url(get_settings().redis_url)
+    global _client, _client_loop
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        loop = None
+    if _client is None or _client_loop is not loop:
+        _client = redis.from_url(get_settings().redis_url)
+        _client_loop = loop
+    return _client
+
+
+async def close_redis_client() -> None:
+    global _client, _client_loop
+    client, loop = _client, _client_loop
+    _client = None
+    _client_loop = None
+    if client is not None and (loop is None or not loop.is_closed()):
+        await client.aclose()
 
 
 async def is_rate_limited(conversation_id: uuid.UUID) -> bool:

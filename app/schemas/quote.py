@@ -1,7 +1,8 @@
 import uuid
 from datetime import datetime
+from typing import Annotated
 
-from pydantic import BaseModel, PositiveInt
+from pydantic import BaseModel, PositiveInt, StringConstraints
 
 from app.models.quote import HoldReason, QuoteStatus
 from app.schemas.conversation import ClientOut
@@ -22,7 +23,7 @@ class QuoteListItem(BaseModel):
 
 
 class QuoteApproveRequest(BaseModel):
-    message: str
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4096)]
     line_totals: list[PositiveInt] | None = None
 
 

@@ -236,3 +236,12 @@ async def test_embed_sends_at_most_a_hundred_texts_at_a_time(monkeypatch):
 
     assert len(await embeddings.embed(["a"] * 250, "RETRIEVAL_DOCUMENT")) == 250
     assert sizes == [100, 100, 50]
+
+
+def test_csv_escape_handles_leading_whitespace_and_tabs():
+    from app.services.catalog_csv import _escape, _unescape
+
+    for risky in ("=1+1", " =1+1", "\tfoo", "\r=cmd"):
+        escaped = _escape(risky)
+        assert escaped.startswith("'")
+        assert _unescape(escaped) == risky

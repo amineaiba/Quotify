@@ -86,6 +86,36 @@ async def test_get_handshake_rejects_wrong_token(client):
     assert response.status_code == 403
 
 
+async def test_get_handshake_rejects_wrong_mode(client):
+    token = get_settings().meta_verify_token
+    response = await client.get(
+        "/api/v1/webhooks/whatsapp",
+        params={"hub.mode": "unsubscribe", "hub.verify_token": token, "hub.challenge": "abc123"},
+    )
+    assert response.status_code == 403
+
+
+async def test_get_handshake_rejects_non_ascii_token(client):
+    response = await client.get(
+        "/api/v1/webhooks/whatsapp",
+        params={"hub.mode": "subscribe", "hub.verify_token": "é", "hub.challenge": "abc123"},
+    )
+    assert response.status_code == 403
+
+
+async def test_post_ignores_malformed_payload_with_warning(client, caplog):
+    body_bytes = b'{"entry": "not-a-list"}'
+    with caplog.at_level(logging.WARNING):
+        response = await client.post(
+            "/api/v1/webhooks/whatsapp",
+            content=body_bytes,
+            headers={"X-Hub-Signature-256": _sign(body_bytes), "Content-Type": "application/json"},
+        )
+    assert response.status_code == 200
+    assert response.json() == {"status": "ignored"}
+    assert any("unexpected shape" in r.message for r in caplog.records)
+
+
 async def test_post_rejects_bad_signature(client, session):
     await make_business(session, whatsapp_phone_number_id=PHONE_NUMBER_ID)
     body_bytes = json.dumps(_payload()).encode()

@@ -209,3 +209,27 @@ async def test_update_me_rejects_bad_values(client, session, body):
     )
 
     assert response.status_code == 422
+
+
+async def test_refresh_rejects_inactive_business(client, session):
+    await client.post(
+        "/api/v1/auth/register",
+        json={"name": "Inactive Co", "email": "inactive@atelier.dz", "password": "secret-password"},
+    )
+    login = await client.post(
+        "/api/v1/auth/jwt/login",
+        data={"username": "inactive@atelier.dz", "password": "secret-password"},
+    )
+    refresh_token = login.json()["refresh_token"]
+    me = (
+        await client.get(
+            "/api/v1/auth/users/me",
+            headers={"Authorization": f"Bearer {login.json()['access_token']}"},
+        )
+    ).json()
+    business = await session.get(Business, uuid.UUID(me["id"]))
+    business.is_active = False
+    await session.commit()
+
+    response = await client.post("/api/v1/auth/jwt/refresh", json={"refresh_token": refresh_token})
+    assert response.status_code == 401
