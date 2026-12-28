@@ -106,8 +106,9 @@ class _GraphFakeCandidate:
 
 
 class _GraphFakeResponse:
-    def __init__(self, content: types.Content | None) -> None:
-        self.candidates = [_GraphFakeCandidate(content)]
+    def __init__(self, item: types.Content | types.Candidate | None) -> None:
+        candidate = item if isinstance(item, types.Candidate) else _GraphFakeCandidate(item)
+        self.candidates = [candidate]
 
 
 class _GraphFakeModels:

@@ -9,8 +9,13 @@ from app.services.quotes import save_quote
 from tests.conftest import register_and_login
 
 _LINE = PriceBreakdown(
-    item_id="11111111-1111-1111-1111-111111111111", name="Faïence 20x20", unit="m2",
-    quantity=6, unit_price=2400, applied_min_qty=1, total=14400,
+    item_id="11111111-1111-1111-1111-111111111111",
+    name="Faïence 20x20",
+    unit="m2",
+    quantity=6,
+    unit_price=2400,
+    applied_min_qty=1,
+    total=14400,
 )
 
 
@@ -38,7 +43,7 @@ async def test_list_conversations_returns_scoped_data(client, session):
     cl = await get_or_create_client(session, business_id, "+213555000000", name="Amine")
     conv = await get_or_create_conversation(session, business_id, cl.id, Channel.whatsapp)
     await save_message(session, conv.id, Sender.client, "salam")
-    await save_quote(session, conv.id, "devis", 95, [_LINE], QuoteStatus.auto_sent)
+    await save_quote(session, conv.id, "devis", [_LINE], QuoteStatus.auto_sent)
 
     other_cl = await get_or_create_client(session, other_id, "+213555000009", name="Stranger")
     await get_or_create_conversation(session, other_id, other_cl.id, Channel.whatsapp)
@@ -64,7 +69,7 @@ async def test_list_conversations_filters_by_status(client, session):
         session, business_id, sent_client.id, Channel.whatsapp
     )
     await save_message(session, sent_conv.id, Sender.client, "salam")
-    await save_quote(session, sent_conv.id, "devis", 95, [_LINE], QuoteStatus.auto_sent)
+    await save_quote(session, sent_conv.id, "devis", [_LINE], QuoteStatus.auto_sent)
 
     waiting_client = await get_or_create_client(
         session, business_id, "+213555000002", name="Waiting"
@@ -74,9 +79,7 @@ async def test_list_conversations_filters_by_status(client, session):
     )
     await save_message(session, waiting_conv.id, Sender.client, "bonjour")
 
-    response = await client.get(
-        "/api/v1/conversations", params={"status": "open"}, headers=headers
-    )
+    response = await client.get("/api/v1/conversations", params={"status": "open"}, headers=headers)
 
     assert response.status_code == 200
     names = [row["client"]["name"] for row in response.json()]
@@ -90,7 +93,7 @@ async def test_get_conversation_returns_thread(client, session):
     conv = await get_or_create_conversation(session, business_id, cl.id, Channel.whatsapp)
     await save_message(session, conv.id, Sender.client, "salam")
     await save_message(session, conv.id, Sender.agent, "bonjour")
-    await save_quote(session, conv.id, "devis", 95, [_LINE], QuoteStatus.auto_sent)
+    await save_quote(session, conv.id, "devis", [_LINE], QuoteStatus.auto_sent)
 
     response = await client.get(f"/api/v1/conversations/{conv.id}", headers=headers)
 
@@ -136,17 +139,17 @@ async def test_status_and_shown_quote_follow_the_held_reply(client, session):
         assert detail.json()["status"] == row["status"] == status
         return row["total"], detail.json()["latest_quote"]
 
-    await save_quote(session, conv.id, "salam", 95, [], QuoteStatus.auto_sent)
+    await save_quote(session, conv.id, "salam", [], QuoteStatus.auto_sent)
     assert await view("open") == (None, None)
 
-    await save_quote(session, conv.id, "devis", 95, [_LINE], QuoteStatus.auto_sent)
-    await save_quote(session, conv.id, "de rien", 95, [], QuoteStatus.approved)
+    await save_quote(session, conv.id, "devis", [_LINE], QuoteStatus.auto_sent)
+    await save_quote(session, conv.id, "de rien", [], QuoteStatus.approved)
     total, latest = await view("quoted")
     assert total == latest["subtotal"] == 14400
 
     held_line = _LINE.model_copy(update={"total": 100})
-    await save_quote(session, conv.id, "held", 40, [held_line], QuoteStatus.pending)
-    await save_quote(session, conv.id, "later", 95, [_LINE], QuoteStatus.auto_sent)
+    await save_quote(session, conv.id, "held", [held_line], QuoteStatus.pending)
+    await save_quote(session, conv.id, "later", [_LINE], QuoteStatus.auto_sent)
     total, latest = await view("held")
     assert total == latest["subtotal"] == 100
     assert latest["status"] == "pending"

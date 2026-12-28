@@ -38,7 +38,7 @@ def price(item_id, quantity):
 
 
 def say(text):
-    return graph_text_content(f"{text}\nCONFIDENCE: 95")
+    return graph_text_content(text)
 
 
 OK = graph_tool_call_content("confirm_order", {})
@@ -255,7 +255,7 @@ def parts(*texts):
 
 
 async def test_reply_split_over_parts_is_sent_whole(chat):
-    answer = parts("500 flyers A5 :", " 9 500", " DA.\n\nCONF", "IDENCE: 95")
+    answer = parts("500 flyers A5 :", " 9 500", " DA.")
     answer.parts.insert(0, types.Part(text="The client wants flyers.", thought=True))
     await chat.write("500 flyers", price(FLYER_ID, 500), answer)
 
@@ -268,10 +268,9 @@ async def test_reply_split_over_parts_is_sent_whole(chat):
         None,
         types.Content(role="model"),
         parts(),
-        parts("CONFIDENCE: 95"),
         types.Content(role="model", parts=[types.Part(text="Hmm", thought=True)]),
     ],
-    ids=["no_content", "no_parts", "empty_parts", "only_confidence", "only_thought"],
+    ids=["no_content", "no_parts", "empty_parts", "only_thought"],
 )
 @pytest.mark.parametrize("pricing", [[], [price(FLYER_ID, 500)]], ids=["alone", "with_a_price"])
 async def test_answer_without_text_is_held(chat, answer, pricing):
@@ -279,7 +278,7 @@ async def test_answer_without_text_is_held(chat, answer, pricing):
 
     (quote,) = await chat.quotes()
     assert chat.sent == []
-    assert (quote.draft_message, quote.hold_reason) == ("", HoldReason.low_confidence)
+    assert (quote.draft_message, quote.hold_reason) == ("", HoldReason.bad_reply)
 
 
 @pytest.mark.parametrize(
@@ -297,17 +296,7 @@ async def test_garbled_reply_is_held(chat, text, sent):
     await chat.write("salam", say(text))
 
     assert chat.sent == ([text] if sent else [])
-    assert [q.hold_reason for q in await chat.quotes()] == (
-        [] if sent else [HoldReason.low_confidence]
-    )
-
-
-async def test_cut_reply_is_held_without_its_broken_line(chat):
-    await chat.write("500 flyers", price(FLYER_ID, 500), parts(f"{FLYERS}\n\nCONF"))
-
-    (quote,) = await chat.quotes()
-    assert chat.sent == []
-    assert (quote.draft_message, quote.hold_reason) == (FLYERS, HoldReason.low_confidence)
+    assert [q.hold_reason for q in await chat.quotes()] == ([] if sent else [HoldReason.bad_reply])
 
 
 async def test_repair_without_text_keeps_the_first_draft(chat):
@@ -317,10 +306,35 @@ async def test_repair_without_text_keeps_the_first_draft(chat):
     assert (quote.draft_message, quote.hold_reason) == (BOTH, HoldReason.price_mismatch)
 
 
+async def test_repair_returning_garbled_text_is_held_as_bad_reply(chat):
+    await chat.write("200", price(CARD_ID, 200), say(BOTH), say("ого_thought\n1 600 DA"))
+
+    (quote,) = await chat.quotes()
+    assert chat.sent == []
+    assert quote.hold_reason == HoldReason.bad_reply
+
+
+async def test_cut_reply_is_held_as_bad_reply(chat):
+    cut = types.Candidate(
+        content=say("Salam, pour 500 flyers le prix est"),
+        finish_reason=types.FinishReason.MAX_TOKENS,
+    )
+    await chat.write("500 flyers", cut)
+
+    (quote,) = await chat.quotes()
+    assert chat.sent == []
+    assert quote.hold_reason == HoldReason.bad_reply
+
+
 def _line(quantity, unit_price):
     return PriceBreakdown(
-        item_id=uuid.uuid4(), name="x", unit="x", quantity=quantity,
-        unit_price=unit_price, applied_min_qty=1, total=quantity * unit_price,
+        item_id=uuid.uuid4(),
+        name="x",
+        unit="x",
+        quantity=quantity,
+        unit_price=unit_price,
+        applied_min_qty=1,
+        total=quantity * unit_price,
     )
 
 

@@ -4,7 +4,7 @@
 
 # Quotify
 
-**An AI agent that sends price quotes on WhatsApp, and asks the owner when it is not sure.**
+**An AI agent that sends price quotes on WhatsApp, and asks the owner when a rule holds it.**
 
 [![CI](https://github.com/amineaiba/Quotify/actions/workflows/ci.yml/badge.svg)](https://github.com/amineaiba/Quotify/actions/workflows/ci.yml)
 ![FastAPI](https://img.shields.io/badge/FastAPI-Python_3.12+-2340c7)
@@ -28,7 +28,7 @@ Quotify answers from the business's own price list, in the chat the client alrea
 - **Understands the request.** It reads French and Darja (Algerian Arabic), handles several products in one message, and asks for what is missing.
 - **Prices from the catalog.** It finds each product by meaning. Code, not the AI, does the calculation.
 - **Checks before it sends.** Code compares the prices in the message with the calculation. If they differ, the AI corrects it once. If it is still wrong, the reply waits.
-- **Asks the owner.** Discounts, delivery and anything it is not sure about wait for a person. The owner can change the text or the price, send it or refuse it.
+- **Asks the owner.** Discounts, delivery, totals above your limit, and replies that fail a safety check wait for a person. The owner can change the text or the price, send it or refuse it.
 - **Turns "ok" into an order,** at the total in the quote the client received.
 - **Lets the owner step in.** They can write to a client from the dashboard, and the agent goes quiet in that chat.
 - **Keeps prices easy to update.** Export the catalog as CSV, edit it, and see what changes before you import it.

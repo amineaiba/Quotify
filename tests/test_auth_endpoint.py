@@ -68,9 +68,7 @@ async def test_refresh_rotates_tokens(client, session):
     assert body["access_token"]
     assert body["refresh_token"] != old_refresh_token
 
-    reuse = await client.post(
-        "/api/v1/auth/jwt/refresh", json={"refresh_token": old_refresh_token}
-    )
+    reuse = await client.post("/api/v1/auth/jwt/refresh", json={"refresh_token": old_refresh_token})
     assert reuse.status_code == 401  # rotation: old token is now revoked
 
 
@@ -98,9 +96,7 @@ async def test_logout_revokes_refresh_token(client, session):
     )
     assert logout_response.status_code == 204
 
-    reuse = await client.post(
-        "/api/v1/auth/jwt/refresh", json={"refresh_token": refresh_token}
-    )
+    reuse = await client.post("/api/v1/auth/jwt/refresh", json={"refresh_token": refresh_token})
     assert reuse.status_code == 401
 
 
@@ -134,22 +130,38 @@ async def test_update_me_saves_agent_settings(client, session):
     headers = {"Authorization": f"Bearer {token}"}
 
     before = (await client.get("/api/v1/auth/users/me", headers=headers)).json()
-    assert (before["agent_enabled"], before["agent_mode"]) == (True, "balanced")
+    assert (
+        before["agent_enabled"],
+        before["agent_mode"],
+        before["max_auto_quote_total"],
+    ) == (True, "balanced", None)
 
     response = await client.patch(
         "/api/v1/auth/users/me",
         headers=headers,
-        json={"name": "  New Name ", "agent_enabled": False, "agent_mode": "careful"},
+        json={
+            "name": "  New Name ",
+            "agent_enabled": False,
+            "agent_mode": "careful",
+            "max_auto_quote_total": 50000,
+        },
     )
 
     assert response.status_code == 200
     after = (await client.get("/api/v1/auth/users/me", headers=headers)).json()
     assert after == response.json()
-    assert (after["name"], after["agent_enabled"], after["agent_mode"]) == (
-        "New Name",
-        False,
-        "careful",
+    assert (
+        after["name"],
+        after["agent_enabled"],
+        after["agent_mode"],
+        after["max_auto_quote_total"],
+    ) == ("New Name", False, "careful", 50000)
+
+    cleared = await client.patch(
+        "/api/v1/auth/users/me", headers=headers, json={"max_auto_quote_total": None}
     )
+    assert cleared.status_code == 200
+    assert cleared.json()["max_auto_quote_total"] is None
 
 
 async def test_update_me_ignores_privileged_fields(client, session):
@@ -184,6 +196,9 @@ async def test_update_me_ignores_privileged_fields(client, session):
         {"agent_enabled": None},
         {"agent_mode": None},
         {"agent_mode": "never"},
+        {"max_auto_quote_total": 0},
+        {"max_auto_quote_total": -100},
+        {"max_auto_quote_total": 2_147_483_648},
     ],
 )
 async def test_update_me_rejects_bad_values(client, session, body):

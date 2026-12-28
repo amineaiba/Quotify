@@ -16,8 +16,13 @@ from app.services.quotes import (
 )
 
 _LINE = PriceBreakdown(
-    item_id=uuid.uuid4(), name="Flyer A5", unit="flyer",
-    quantity=500, unit_price=19, applied_min_qty=500, total=9500,
+    item_id=uuid.uuid4(),
+    name="Flyer A5",
+    unit="flyer",
+    quantity=500,
+    unit_price=19,
+    applied_min_qty=500,
+    total=9500,
 )
 
 
@@ -46,13 +51,16 @@ async def _make_conversation(session, email: str | None = None) -> Conversation:
 async def test_save_quote_auto_sent_with_lines(session):
     conversation = await _make_conversation(session)
     line = PriceBreakdown(
-        item_id=uuid.uuid4(), name="Flyer A5", unit="flyer",
-        quantity=500, unit_price=19, applied_min_qty=500, total=9500,
+        item_id=uuid.uuid4(),
+        name="Flyer A5",
+        unit="flyer",
+        quantity=500,
+        unit_price=19,
+        applied_min_qty=500,
+        total=9500,
     )
 
-    quote = await save_quote(
-        session, conversation.id, "9500 DA", 92, [line], QuoteStatus.auto_sent
-    )
+    quote = await save_quote(session, conversation.id, "9500 DA", [line], QuoteStatus.auto_sent)
 
     assert quote.status == QuoteStatus.auto_sent
     assert quote.hold_reason is None
@@ -63,20 +71,24 @@ async def test_save_quote_pending_without_lines(session):
     conversation = await _make_conversation(session)
 
     quote = await save_quote(
-        session, conversation.id, "salut, ça va ?", 20, [], QuoteStatus.pending,
-        hold_reason=HoldReason.low_confidence,
+        session,
+        conversation.id,
+        "salut, ça va ?",
+        [],
+        QuoteStatus.pending,
+        hold_reason=HoldReason.bad_reply,
     )
 
     assert quote.status == QuoteStatus.pending
-    assert quote.hold_reason == HoldReason.low_confidence
+    assert quote.hold_reason == HoldReason.bad_reply
     assert quote.lines is None
 
 
 async def test_list_quotes_scoped_to_business(session):
     conversation = await _make_conversation(session)
     other_conversation = await _make_conversation(session)
-    await save_quote(session, conversation.id, "9500 DA", 92, [_LINE], QuoteStatus.pending)
-    await save_quote(session, other_conversation.id, "1200 DA", 40, [], QuoteStatus.pending)
+    await save_quote(session, conversation.id, "9500 DA", [_LINE], QuoteStatus.pending)
+    await save_quote(session, other_conversation.id, "1200 DA", [], QuoteStatus.pending)
 
     rows = await list_quotes(session, conversation.business_id)
 
@@ -87,8 +99,8 @@ async def test_list_quotes_scoped_to_business(session):
 
 async def test_list_quotes_filters_by_status(session):
     conversation = await _make_conversation(session)
-    await save_quote(session, conversation.id, "pending one", 92, [_LINE], QuoteStatus.pending)
-    await save_quote(session, conversation.id, "sent one", 95, [_LINE], QuoteStatus.auto_sent)
+    await save_quote(session, conversation.id, "pending one", [_LINE], QuoteStatus.pending)
+    await save_quote(session, conversation.id, "sent one", [_LINE], QuoteStatus.auto_sent)
 
     rows = await list_quotes(session, conversation.business_id, status=QuoteStatus.pending)
 
@@ -98,9 +110,7 @@ async def test_list_quotes_filters_by_status(session):
 async def test_get_quote_for_business_returns_none_for_other_business(session):
     conversation = await _make_conversation(session)
     other_conversation = await _make_conversation(session)
-    quote = await save_quote(
-        session, conversation.id, "9500 DA", 92, [_LINE], QuoteStatus.pending
-    )
+    quote = await save_quote(session, conversation.id, "9500 DA", [_LINE], QuoteStatus.pending)
 
     row = await get_quote_for_business(session, other_conversation.business_id, quote.id)
 
@@ -109,9 +119,7 @@ async def test_get_quote_for_business_returns_none_for_other_business(session):
 
 async def test_approve_quote_sets_final_message_and_status(session):
     conversation = await _make_conversation(session)
-    quote = await save_quote(
-        session, conversation.id, "9500 DA", 92, [_LINE], QuoteStatus.pending
-    )
+    quote = await save_quote(session, conversation.id, "9500 DA", [_LINE], QuoteStatus.pending)
 
     approved = await approve_quote(session, quote, "9500 DA, livraison incluse")
 
@@ -122,9 +130,7 @@ async def test_approve_quote_sets_final_message_and_status(session):
 
 async def test_approve_quote_refuses_another_total(session):
     conversation = await _make_conversation(session)
-    quote = await save_quote(
-        session, conversation.id, "9500 DA", 92, [_LINE], QuoteStatus.pending
-    )
+    quote = await save_quote(session, conversation.id, "9500 DA", [_LINE], QuoteStatus.pending)
 
     with pytest.raises(MessageTotalMismatch):
         await approve_quote(session, quote, "Flyers : 9 500 DA. Total : 11 100 DA")
@@ -132,9 +138,7 @@ async def test_approve_quote_refuses_another_total(session):
 
 async def test_approve_quote_raises_when_not_pending(session):
     conversation = await _make_conversation(session)
-    quote = await save_quote(
-        session, conversation.id, "9500 DA", 92, [_LINE], QuoteStatus.auto_sent
-    )
+    quote = await save_quote(session, conversation.id, "9500 DA", [_LINE], QuoteStatus.auto_sent)
 
     with pytest.raises(QuoteNotPending):
         await approve_quote(session, quote, "9500 DA")
@@ -142,9 +146,7 @@ async def test_approve_quote_raises_when_not_pending(session):
 
 async def test_reject_quote_sets_status_only(session):
     conversation = await _make_conversation(session)
-    quote = await save_quote(
-        session, conversation.id, "9500 DA", 92, [_LINE], QuoteStatus.pending
-    )
+    quote = await save_quote(session, conversation.id, "9500 DA", [_LINE], QuoteStatus.pending)
 
     rejected = await reject_quote(session, quote)
 
@@ -155,7 +157,7 @@ async def test_reject_quote_sets_status_only(session):
 
 async def test_reject_quote_raises_when_not_pending(session):
     conversation = await _make_conversation(session)
-    quote = await save_quote(session, conversation.id, "9500 DA", 92, [_LINE], QuoteStatus.rejected)
+    quote = await save_quote(session, conversation.id, "9500 DA", [_LINE], QuoteStatus.rejected)
 
     with pytest.raises(QuoteNotPending):
         await reject_quote(session, quote)

@@ -14,6 +14,7 @@ from app.meta.signature import verify_signature
 from app.models.business import AgentMode, Business
 from app.models.conversation import Channel, Conversation, Sender
 from app.models.quote import HoldReason, QuoteStatus
+from app.schemas.agent import AgentReply
 from app.services.conversation import (
     get_business_by_whatsapp_phone_number_id,
     get_conversation_history,
@@ -106,6 +107,34 @@ async def receive_webhook(
     return {"status": "ok"}
 
 
+def pick_hold_reason(
+    reply: AgentReply,
+    *,
+    mode: AgentMode,
+    max_auto_quote_total: int | None,
+    rate_limited: bool,
+) -> HoldReason | None:
+    if reply.bad_reply:
+        return HoldReason.bad_reply
+    if reply.price_mismatch:
+        return HoldReason.price_mismatch
+    if reply.asks_owner:
+        return HoldReason.asks_owner
+    if rate_limited:
+        return HoldReason.rate_limited
+    if mode == AgentMode.ask_always:
+        return HoldReason.ask_always
+    if mode == AgentMode.careful and reply.lines:
+        return HoldReason.careful_mode
+    if (
+        max_auto_quote_total is not None
+        and reply.lines
+        and sum(line.total for line in reply.lines) > max_auto_quote_total
+    ):
+        return HoldReason.total_too_high
+    return None
+
+
 async def _reply_to_message(
     conversation_id,
     business_id,
@@ -128,7 +157,7 @@ async def _reply_to_message(
             if not business.agent_enabled or not conversation.agent_may_answer(asked_at):
                 return
             mode = business.agent_mode
-            threshold = 90 if mode == AgentMode.careful else get_settings().confidence_threshold
+            max_auto_quote_total = business.max_auto_quote_total
 
             history = messages_to_history(await get_conversation_history(session, conversation_id))
             try:
@@ -142,18 +171,13 @@ async def _reply_to_message(
                     await session.commit()
                 raise
 
-            hold_reason: HoldReason | None = None
             rate_limited = await is_rate_limited(conversation_id)
-            if reply.price_mismatch:
-                hold_reason = HoldReason.price_mismatch
-            elif reply.asks_owner:
-                hold_reason = HoldReason.asks_owner
-            elif rate_limited:
-                hold_reason = HoldReason.rate_limited
-            elif mode == AgentMode.ask_always:
-                hold_reason = HoldReason.ask_always
-            elif reply.confidence is None or reply.confidence < threshold:
-                hold_reason = HoldReason.low_confidence
+            hold_reason = pick_hold_reason(
+                reply,
+                mode=mode,
+                max_auto_quote_total=max_auto_quote_total,
+                rate_limited=rate_limited,
+            )
 
             # Locked until the first save below, so a pause comes before the reply or after it.
             conversation = await lock_conversation(session, conversation_id)
@@ -168,7 +192,6 @@ async def _reply_to_message(
                     session,
                     conversation_id,
                     reply.message,
-                    reply.confidence,
                     reply.lines,
                     status,
                     hold_reason,

@@ -3,11 +3,13 @@ import type { Client, PriceLine } from "./conversations";
 
 export type QuoteStatus = "pending" | "approved" | "rejected" | "auto_sent";
 export type HoldReason =
-  | "low_confidence"
   | "rate_limited"
   | "ask_always"
+  | "careful_mode"
+  | "total_too_high"
   | "price_mismatch"
-  | "asks_owner";
+  | "asks_owner"
+  | "bad_reply";
 
 export type QuoteListItem = {
   id: string;
@@ -15,7 +17,6 @@ export type QuoteListItem = {
   client: Client;
   client_message: string | null;
   draft_message: string;
-  confidence: number | null;
   status: QuoteStatus;
   hold_reason: HoldReason | null;
   lines: PriceLine[];

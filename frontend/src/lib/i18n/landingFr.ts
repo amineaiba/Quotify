@@ -3,7 +3,7 @@ export const landingFr = {
   tryIt: "Essayer Quotify",
   heroTitle: "Vos clients demandent un prix sur WhatsApp. Quotify répond avec le vôtre.",
   heroBody:
-    "Il lit le message, calcule avec votre liste de prix et envoie le devis. S'il n'est pas sûr, il attend votre accord.",
+    "Il lit le message, calcule avec votre liste de prix et envoie le devis. Quand une règle retient une réponse, elle attend votre accord.",
   chooseBusiness: "Choisissez une activité",
   fromClient: "Un client, sur WhatsApp",
   business: {
@@ -39,7 +39,7 @@ export const landingFr = {
   applied: (quantity: string) => `Le client en demande ${quantity}`,
   heldTitle: "Vous gardez le dernier mot.",
   heldBody:
-    "Quand Quotify n'est pas sûr, rien ne part. Vous lisez la demande, vous corrigez le prix, et le message suit.",
+    "Remise, livraison ou montant au-dessus de votre limite : rien ne part sans vous. Vous lisez la demande, vous corrigez le prix, et le message suit.",
   heldHint: "Essayez : changez un prix sur le devis.",
   heldMessage: "Salam, 150 déjeuners livrés jeudi, vous me faites un prix ?",
   heldLunch: { name: "Déjeuner complet", unit: "repas" },

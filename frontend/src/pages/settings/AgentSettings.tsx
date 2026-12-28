@@ -1,14 +1,40 @@
+import { useEffect, useState } from "react";
+import { Button } from "../../components/Button";
 import { AGENT_MODES, type Me } from "../../lib/business";
 import { useI18n } from "../../lib/i18n/I18nContext";
+import { inputClass } from "../../lib/styles";
 import { Knob } from "./Knob";
 import { SaveState } from "./SaveState";
 import { useSaveMe } from "./useSaveMe";
 
-export function AgentSettings({ me }: { me: Me }) {
+const MAX_AUTO_TOTAL = 2_147_483_647;
+
+export function AgentSettings({
+  me,
+  onDirtyChange,
+}: {
+  me: Me;
+  onDirtyChange: (dirty: boolean) => void;
+}) {
   const { t } = useI18n();
   const save = useSaveMe();
+  const saveLimit = useSaveMe();
+  const savedText = me.max_auto_quote_total === null ? "" : String(me.max_auto_quote_total);
+  const [maxTotal, setMaxTotal] = useState(savedText);
   // While saving, show the choice just made; on failure it falls back to the saved one.
   const shown = { ...me, ...(save.isPending ? save.variables : undefined) };
+
+  const trimmed = maxTotal.trim();
+  const parsed = trimmed === "" ? null : Number(trimmed);
+  const limitChanged =
+    shown.agent_mode === "balanced" &&
+    (Number.isNaN(parsed) || parsed !== me.max_auto_quote_total);
+  const limitValid =
+    parsed === null || (Number.isInteger(parsed) && parsed > 0 && parsed <= MAX_AUTO_TOTAL);
+
+  useEffect(() => {
+    onDirtyChange(limitChanged);
+  }, [limitChanged, onDirtyChange]);
 
   return (
     <section className="flex flex-col gap-4 rounded-xl bg-surface p-5">
@@ -55,6 +81,46 @@ export function AgentSettings({ me }: { me: Me }) {
           </label>
         ))}
       </fieldset>
+      {shown.agent_mode === "balanced" && (
+        <form
+          className="flex flex-col gap-2 border-t border-line pt-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (limitChanged && limitValid) saveLimit.mutate({ max_auto_quote_total: parsed });
+          }}
+        >
+          <label className="flex flex-col gap-1.5 font-medium">
+            {t.settings.maxAutoTotal}
+            <input
+              type="number"
+              min={1}
+              max={MAX_AUTO_TOTAL}
+              step={1}
+              inputMode="numeric"
+              aria-describedby="max-auto-total-hint"
+              value={maxTotal}
+              onChange={(e) => {
+                setMaxTotal(e.target.value);
+                saveLimit.reset();
+              }}
+              className={inputClass}
+            />
+            <span id="max-auto-total-hint" className="text-sm font-normal text-ink-2">
+              {t.settings.maxAutoTotalHint}
+            </span>
+          </label>
+          <SaveState error={saveLimit.error} />
+          <Button
+            type="submit"
+            variant="primary"
+            className="w-fit"
+            disabled={!limitChanged}
+            pending={saveLimit.isPending && t.settings.saving}
+          >
+            {t.catalog.save}
+          </Button>
+        </form>
+      )}
     </section>
   );
 }

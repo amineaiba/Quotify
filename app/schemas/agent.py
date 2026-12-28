@@ -15,7 +15,8 @@ class AgentReply(BaseModel):
     status: Literal["needs_info", "quote_ready"]
     message: str
     lines: list[PriceBreakdown] = []
-    confidence: int | None = None
+    # Empty, cut off, or garbled model output (wrong script, leaked thought marker).
+    bad_reply: bool = False
     # The amounts in `message` are not the ones in `lines` or in the last quote sent.
     price_mismatch: bool = False
     asks_owner: bool = False

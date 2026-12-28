@@ -17,7 +17,6 @@ async def save_quote(
     session: AsyncSession,
     conversation_id: uuid.UUID,
     draft_message: str,
-    confidence: int | None,
     lines: list[PriceBreakdown],
     status: QuoteStatus,
     hold_reason: HoldReason | None = None,
@@ -25,7 +24,6 @@ async def save_quote(
     quote = Quote(
         conversation_id=conversation_id,
         draft_message=draft_message,
-        confidence=confidence,
         lines=[line.model_dump(mode="json") for line in lines] or None,
         status=status,
         hold_reason=hold_reason,

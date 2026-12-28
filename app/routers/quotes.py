@@ -36,7 +36,6 @@ def _to_list_item(row: QuoteRow) -> QuoteListItem:
         conversation_id=row.conversation.id,
         client=row.client,
         draft_message=row.quote.draft_message,
-        confidence=row.quote.confidence,
         status=row.quote.status,
         hold_reason=row.quote.hold_reason,
         lines=[PriceBreakdown.model_validate(line) for line in (row.quote.lines or [])],

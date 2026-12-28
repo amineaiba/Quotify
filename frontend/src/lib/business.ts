@@ -10,9 +10,12 @@ export type Me = {
   name: string;
   agent_enabled: boolean;
   agent_mode: AgentMode;
+  max_auto_quote_total: number | null;
 };
 
-export type MeUpdate = Partial<Pick<Me, "name" | "agent_enabled" | "agent_mode">>;
+export type MeUpdate = Partial<
+  Pick<Me, "name" | "agent_enabled" | "agent_mode" | "max_auto_quote_total">
+>;
 
 export const meApi = {
   get: () => api.get<Me>("/api/v1/auth/users/me"),

@@ -19,8 +19,13 @@ from tests.conftest import register_and_login
 
 URL = "/api/v1/summary"
 _LINE = PriceBreakdown(
-    item_id="11111111-1111-1111-1111-111111111111", name="Flyer A5", unit="flyer",
-    quantity=500, unit_price=19, applied_min_qty=500, total=9500,
+    item_id="11111111-1111-1111-1111-111111111111",
+    name="Flyer A5",
+    unit="flyer",
+    quantity=500,
+    unit_price=19,
+    applied_min_qty=500,
+    total=9500,
 )
 
 
@@ -44,15 +49,15 @@ async def test_summary_counts_today_in_algiers_for_one_business(client, session)
     )
     yesterday = midnight - timedelta(seconds=1)
 
-    old = await save_quote(session, conv.id, "old", 95, [_LINE], QuoteStatus.auto_sent)
+    old = await save_quote(session, conv.id, "old", [_LINE], QuoteStatus.auto_sent)
     old.created_at = yesterday
-    held_yesterday = await save_quote(session, conv.id, "late", 40, [_LINE], QuoteStatus.pending)
+    held_yesterday = await save_quote(session, conv.id, "late", [_LINE], QuoteStatus.pending)
     held_yesterday.created_at = yesterday
     await session.commit()
     await approve_quote(session, held_yesterday, "9500 DA")
-    await save_quote(session, conv.id, "sent", 95, [_LINE], QuoteStatus.auto_sent)
-    await save_quote(session, conv.id, "no price", 95, [], QuoteStatus.auto_sent)
-    await save_quote(session, conv.id, "held", 40, [], QuoteStatus.pending)
+    await save_quote(session, conv.id, "sent", [_LINE], QuoteStatus.auto_sent)
+    await save_quote(session, conv.id, "no price", [], QuoteStatus.auto_sent)
+    await save_quote(session, conv.id, "held", [], QuoteStatus.pending)
     await confirm_order(session, conv.id)
 
     response = await client.get(URL, headers=headers)
@@ -72,7 +77,7 @@ async def test_summary_counts_today_in_algiers_for_one_business(client, session)
 
 async def test_orders_today_counts_done_but_not_cancelled(client, session):
     headers, conv = await _business(client, session, "c@atelier.dz")
-    await save_quote(session, conv.id, "sent", 95, [_LINE], QuoteStatus.auto_sent)
+    await save_quote(session, conv.id, "sent", [_LINE], QuoteStatus.auto_sent)
     order = await confirm_order(session, conv.id)
 
     async def counted(status):
@@ -103,9 +108,9 @@ async def test_changes_notice_each_change_for_one_business(client, session):
     await changed("messages")
     await save_message(session, conv.id, Sender.client, "chhal ?")
     await changed("messages")
-    first = await save_quote(session, conv.id, "held", 40, [_LINE], QuoteStatus.pending)
+    first = await save_quote(session, conv.id, "held", [_LINE], QuoteStatus.pending)
     await changed("quotes", "held_ids")
-    second = await save_quote(session, conv.id, "held", 40, [_LINE], QuoteStatus.pending)
+    second = await save_quote(session, conv.id, "held", [_LINE], QuoteStatus.pending)
     await changed("quotes", "held_ids")
     assert seen[-1]["held_ids"] == [str(second.id), str(first.id)]
     await approve_quote(session, first, "9500 DA")

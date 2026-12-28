@@ -33,8 +33,13 @@ from tests.conftest import (
 
 NUMBER = "213555000000"
 _LINE = PriceBreakdown(
-    item_id=uuid.uuid4(), name="Flyer A5", unit="flyer",
-    quantity=500, unit_price=19, applied_min_qty=500, total=9500,
+    item_id=uuid.uuid4(),
+    name="Flyer A5",
+    unit="flyer",
+    quantity=500,
+    unit_price=19,
+    applied_min_qty=500,
+    total=9500,
 )
 
 
@@ -126,7 +131,7 @@ def agent(monkeypatch):
         fake.histories.append([(c.role, c.parts[0].text) for c in history])
         if fake.during:
             await fake.during()
-        return AgentReply(status="quote_ready", message="réponse", lines=[_LINE], confidence=95)
+        return AgentReply(status="quote_ready", message="réponse", lines=[_LINE])
 
     monkeypatch.setattr("app.routers.webhooks.whatsapp.run_agent", run)
     return fake
@@ -334,7 +339,7 @@ async def test_a_dropped_reply_leaves_no_order(
     client, session, chat, whatsapp, monkeypatch, paused, model_fails, orders
 ):
     c = await chat()
-    await save_quote(session, c.id, "9500 DA", 95, [_LINE], QuoteStatus.auto_sent)
+    await save_quote(session, c.id, "9500 DA", [_LINE], QuoteStatus.auto_sent)
     model = GraphFakeClient(
         [graph_tool_call_content("confirm_order", {}), graph_text_content("C'est noté.")]
     )
@@ -360,7 +365,7 @@ async def test_a_dropped_reply_leaves_no_order(
 
 async def test_two_confirmations_at_once_make_one_order(client, session, chat, monkeypatch):
     c = await chat()
-    await save_quote(session, c.id, "9500 DA", 95, [_LINE], QuoteStatus.auto_sent)
+    await save_quote(session, c.id, "9500 DA", [_LINE], QuoteStatus.auto_sent)
     results = []
 
     async def generate(*, contents, **_):
@@ -369,7 +374,7 @@ async def test_two_confirmations_at_once_make_one_order(client, session, chat, m
         if response:
             results.append(response.response)
         reply = (
-            graph_text_content("C'est noté.\nCONFIDENCE: 95")
+            graph_text_content("C'est noté.")
             if response
             else graph_tool_call_content("confirm_order", {})
         )

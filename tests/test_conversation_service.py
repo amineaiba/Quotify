@@ -18,8 +18,13 @@ from app.services.quotes import save_quote
 from tests.conftest import make_business
 
 _LINE = PriceBreakdown(
-    item_id=uuid.uuid4(), name="Faïence 20x20", unit="m2",
-    quantity=6, unit_price=2400, applied_min_qty=1, total=14400,
+    item_id=uuid.uuid4(),
+    name="Faïence 20x20",
+    unit="m2",
+    quantity=6,
+    unit_price=2400,
+    applied_min_qty=1,
+    total=14400,
 )
 
 
@@ -122,7 +127,7 @@ async def test_list_conversations_scoped_and_ordered(session):
     client_b = await get_or_create_client(session, owner.id, "+213555000002", name="Sofiane")
     conv_b = await get_or_create_conversation(session, owner.id, client_b.id, Channel.whatsapp)
     await save_message(session, conv_b.id, Sender.client, "bonjour")
-    await save_quote(session, conv_b.id, "devis", 95, [_LINE], QuoteStatus.auto_sent)
+    await save_quote(session, conv_b.id, "devis", [_LINE], QuoteStatus.auto_sent)
 
     rows = await list_conversations(session, owner.id)
 
@@ -149,7 +154,7 @@ async def test_get_conversation_thread_returns_messages_and_latest_quote(session
         session, business.id, client.id, Channel.whatsapp
     )
     await save_message(session, conversation.id, Sender.client, "salam")
-    await save_quote(session, conversation.id, "devis", 95, [_LINE], QuoteStatus.auto_sent)
+    await save_quote(session, conversation.id, "devis", [_LINE], QuoteStatus.auto_sent)
 
     thread = await get_conversation_thread(session, business.id, conversation.id)
 

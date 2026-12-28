@@ -6,7 +6,6 @@ from sqlalchemy import select
 from app.agent.graph import (
     MAX_TURNS,
     AgentState,
-    _extract_confidence,
     call_model,
     messages_to_history,
     run_agent,
@@ -159,79 +158,37 @@ async def test_run_agent_raises_after_max_turns(session, monkeypatch):
         await run_agent(session, [user_message("500 flyers")], business_id=business.id)
 
 
-# --- _extract_confidence ----------------------------------------------------
+# --- bad_reply --------------------------------------------------------------
 
 
-def test_extract_confidence_strips_trailing_line():
-    text = "500 flyers A5 recto-verso : 9500 DA.\nCONFIDENCE: 92"
-    clean, confidence = _extract_confidence(text)
-    assert clean == "500 flyers A5 recto-verso : 9500 DA."
-    assert confidence == 92
-
-
-def test_extract_confidence_returns_none_when_missing():
-    clean, confidence = _extract_confidence("Quelle quantité voulez-vous ?")
-    assert clean == "Quelle quantité voulez-vous ?"
-    assert confidence is None
-
-
-def test_extract_confidence_returns_none_when_out_of_range():
-    text = "9500 DA.\nCONFIDENCE: 150"
-    clean, confidence = _extract_confidence(text)
-    assert clean == "9500 DA."
-    assert confidence is None
-
-
-@pytest.mark.parametrize(
-    "line",
-    [
-        "CONF",
-        "C",
-        "**CONFIDENCE",
-        "CONFIDENCE:",
-        "CONFIDENCE: high",
-        "Confidence : très sûr",
-        "CONFIDENCE: 95.5",
-        "CONFIDENCE: 1000",
-        "CONFIDENCE: 90\nCONFIDENCE: 95",
-    ],
-)
-def test_broken_confidence_line_is_removed_and_not_trusted(line):
-    assert _extract_confidence(f"**Total : 9500 DA.**\n\n{line}") == (
-        "**Total : 9500 DA.**",
-        None,
-    )
-
-
-@pytest.mark.parametrize(
-    "line", ["**CONFIDENCE: 95**", "Confidence : 95%", "CONFIDENCE: 95/100", "CONFIDENCE:\n95\n"]
-)
-def test_confidence_line_in_another_style_is_read(line):
-    assert _extract_confidence(f"9500 DA.\n{line}") == ("9500 DA.", 95)
-
-
-def test_normal_words_are_not_a_confidence_line():
-    text = "Merci pour votre confidence. Option C"
-    assert _extract_confidence(f"{text}\nCONFIDENCE: 95") == (text, 95)
-
-
-async def test_run_agent_sets_confidence_from_final_reply(session, monkeypatch):
-    responses = [graph_text_content("9500 DA.\nCONFIDENCE: 88")]
-    monkeypatch.setattr("app.agent.graph.get_client", lambda: GraphFakeClient(responses))
-
-    reply = await run_agent(session, [user_message("chhal 500 flyers?")])
-
-    assert reply.message == "9500 DA."
-    assert reply.confidence == 88
-
-
-async def test_run_agent_confidence_none_when_agent_omits_it(session, monkeypatch):
+async def test_run_agent_marks_normal_reply_as_valid(session, monkeypatch):
     responses = [graph_text_content("Quelle quantité voulez-vous ?")]
     monkeypatch.setattr("app.agent.graph.get_client", lambda: GraphFakeClient(responses))
 
     reply = await run_agent(session, [user_message("svp le prix")])
 
-    assert reply.confidence is None
+    assert reply.message == "Quelle quantité voulez-vous ?"
+    assert reply.bad_reply is False
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        graph_text_content(""),
+        graph_text_content("ого_thought\nSalam"),
+        types.Candidate(
+            content=graph_text_content("Bonjour, pour 500 flyers"),
+            finish_reason=types.FinishReason.MAX_TOKENS,
+        ),
+    ],
+    ids=["empty", "garbled", "cut_max_tokens"],
+)
+async def test_run_agent_marks_bad_reply(session, monkeypatch, response):
+    monkeypatch.setattr("app.agent.graph.get_client", lambda: GraphFakeClient([response]))
+
+    reply = await run_agent(session, [user_message("salam")])
+
+    assert reply.bad_reply is True
 
 
 async def test_run_agent_confirm_order_creates_order_row(session, monkeypatch):
@@ -241,10 +198,15 @@ async def test_run_agent_confirm_order_creates_order_row(session, monkeypatch):
         session, business.id, wa_client.id, Channel.whatsapp
     )
     line = PriceBreakdown(
-        item_id=FLYER_ID, name="Flyer A5", unit="flyer",
-        quantity=500, unit_price=19, applied_min_qty=500, total=9500,
+        item_id=FLYER_ID,
+        name="Flyer A5",
+        unit="flyer",
+        quantity=500,
+        unit_price=19,
+        applied_min_qty=500,
+        total=9500,
     )
-    await save_quote(session, conversation.id, "9500 DA", 95, [line], QuoteStatus.auto_sent)
+    await save_quote(session, conversation.id, "9500 DA", [line], QuoteStatus.auto_sent)
 
     responses = [
         graph_tool_call_content("confirm_order", {}),

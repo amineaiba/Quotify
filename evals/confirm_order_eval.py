@@ -32,8 +32,13 @@ CASES = json.loads(DATASET_PATH.read_text(encoding="utf-8"))
 
 _QUOTE_TEXT = "500 flyers A5 recto-verso : 9500 DA."
 _LINE = PriceBreakdown(
-    item_id=uuid.uuid4(), name="Flyer A5 quadri recto-verso", unit="flyer",
-    quantity=500, unit_price=19, applied_min_qty=500, total=9500,
+    item_id=uuid.uuid4(),
+    name="Flyer A5 quadri recto-verso",
+    unit="flyer",
+    quantity=500,
+    unit_price=19,
+    applied_min_qty=500,
+    total=9500,
 )
 
 
@@ -61,7 +66,7 @@ async def _make_conversation_with_quote(session: AsyncSession) -> Conversation:
     session.add(conversation)
     await session.commit()
 
-    await save_quote(session, conversation.id, _QUOTE_TEXT, 95, [_LINE], QuoteStatus.auto_sent)
+    await save_quote(session, conversation.id, _QUOTE_TEXT, [_LINE], QuoteStatus.auto_sent)
     return conversation
 
 

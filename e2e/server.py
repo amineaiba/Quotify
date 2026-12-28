@@ -34,7 +34,6 @@ os.environ.update(
     WHATSAPP_ACCESS_TOKEN="e2e-fake",
     CORS_ORIGINS=f'["http://localhost:{WEB_PORT}"]',
     RATE_LIMIT_MAX_PER_HOUR="1000",
-    CONFIDENCE_THRESHOLD="70",
 )
 
 import httpx  # noqa: E402
@@ -103,8 +102,8 @@ def call(name: str, **args) -> types.Part:
     return types.Part(function_call=types.FunctionCall(name=name, args=args))
 
 
-def say(text: str, confidence: int = 95) -> types.Part:
-    return types.Part(text=f"{text}\nCONFIDENCE: {confidence}")
+def say(text: str) -> types.Part:
+    return types.Part(text=text)
 
 
 def number(value: int) -> str:
@@ -177,11 +176,11 @@ def next_step(history: list[types.Content]) -> types.Part:
             return call("ask_owner", question=text)
         if "banderole" in text:
             return say("Oui, on fait aussi des banderoles. Quelle surface ?")
-        return say("Bonjour, vous voulez quoi exactement ?", 40)
+        return call("ask_owner", question=text)
 
     name, response = results[-1].name, results[-1].response
     if "error" in response:
-        return say(f"Erreur : {response['error']}", 0)
+        return say(f"Erreur : {response['error']}")
     if name == "ask_owner":
         return say("Je demande au responsable et je vous réponds.")
     if name == "search_catalog":
@@ -282,7 +281,7 @@ CHATS = [
         "Bonjour Nadia, 500 cartes de visite : 3 000 DA. Total : 3 000 DA.",
         [("carte", 500)],
         QuoteStatus.approved,
-        HoldReason.low_confidence,
+        HoldReason.careful_mode,
         140,
     ),
     (
@@ -292,7 +291,7 @@ CHATS = [
         "Salam Karim, 2 roll-up : 13 000 DA. Total : 13 000 DA.",
         [("roll", 2)],
         QuoteStatus.rejected,
-        HoldReason.low_confidence,
+        HoldReason.total_too_high,
         95,
     ),
     (
@@ -312,7 +311,7 @@ CHATS = [
         "Salam Sofiane, vous avez déjà un fichier du logo à nous envoyer ?",
         [],
         QuoteStatus.pending,
-        HoldReason.low_confidence,
+        HoldReason.asks_owner,
         25,
     ),
     (
@@ -322,7 +321,7 @@ CHATS = [
         "Salam, 12 m² de banderole imprimée : 15 600 DA. Total : 15 600 DA.",
         [("banderole", 12), ("autocollant", 2)],
         QuoteStatus.pending,
-        HoldReason.low_confidence,
+        HoldReason.total_too_high,
         8,
     ),
     # More than 24 hours ago: WhatsApp no longer takes a free message.
@@ -333,7 +332,7 @@ CHATS = [
         "Salam Walid, 100 flyers A5 : 3 000 DA. Total : 3 000 DA.",
         [("flyer", 100)],
         QuoteStatus.rejected,
-        HoldReason.low_confidence,
+        HoldReason.careful_mode,
         30 * 60,
     ),
 ]
@@ -410,7 +409,6 @@ async def seed() -> None:
             quote = Quote(
                 conversation_id=chat.id,
                 draft_message=reply,
-                confidence=95 if status == QuoteStatus.auto_sent else 55,
                 status=status,
                 hold_reason=reason,
                 lines=lines or None,

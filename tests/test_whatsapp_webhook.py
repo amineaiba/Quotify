@@ -13,6 +13,7 @@ from app.models.business import AgentMode
 from app.models.conversation import Channel, Message, Sender
 from app.models.order import Order
 from app.models.quote import HoldReason, Quote, QuoteStatus
+from app.routers.webhooks.whatsapp import pick_hold_reason
 from app.schemas.agent import AgentReply
 from app.schemas.pricing import PriceBreakdown
 from app.services.conversation import get_or_create_client, get_or_create_conversation, save_message
@@ -26,8 +27,13 @@ from tests.conftest import (
 
 PHONE_NUMBER_ID = "123456"
 _LINE = PriceBreakdown(
-    item_id=uuid.uuid4(), name="Flyer A5", unit="flyer",
-    quantity=500, unit_price=19, applied_min_qty=500, total=9500,
+    item_id=uuid.uuid4(),
+    name="Flyer A5",
+    unit="flyer",
+    quantity=500,
+    unit_price=19,
+    applied_min_qty=500,
+    total=9500,
 )
 
 
@@ -101,7 +107,7 @@ async def test_post_saves_message_and_schedules_reply(client, session, monkeypat
     sent = {}
 
     async def fake_run_agent(session, history, conversation_id=None, business_id=None):
-        return AgentReply(status="quote_ready", message="9500 DA", lines=[], confidence=95)
+        return AgentReply(status="quote_ready", message="9500 DA", lines=[])
 
     async def fake_send_message(phone_number_id, to, text):
         sent["phone_number_id"] = phone_number_id
@@ -136,7 +142,7 @@ async def test_failed_send_is_logged_with_quote_id(client, session, monkeypatch,
     await make_business(session, whatsapp_phone_number_id=PHONE_NUMBER_ID)
 
     async def fake_run_agent(session, history, conversation_id=None, business_id=None):
-        return AgentReply(status="quote_ready", message="9500 DA", lines=[_LINE], confidence=95)
+        return AgentReply(status="quote_ready", message="9500 DA", lines=[_LINE])
 
     async def failing_send_message(phone_number_id, to, text):
         raise httpx.ConnectError("meta unreachable")
@@ -161,7 +167,7 @@ async def test_post_deduplicates_repeated_delivery(client, session, monkeypatch)
     await make_business(session, whatsapp_phone_number_id=PHONE_NUMBER_ID)
 
     async def fake_run_agent(session, history, conversation_id=None, business_id=None):
-        return AgentReply(status="quote_ready", message="9500 DA", lines=[], confidence=95)
+        return AgentReply(status="quote_ready", message="9500 DA", lines=[])
 
     async def fake_send_message(phone_number_id, to, text):
         pass
@@ -187,7 +193,7 @@ async def test_post_survives_concurrent_duplicate(client, session, monkeypatch):
     await make_business(session, whatsapp_phone_number_id=PHONE_NUMBER_ID)
 
     async def fake_run_agent(session, history, conversation_id=None, business_id=None):
-        return AgentReply(status="quote_ready", message="9500 DA", lines=[], confidence=95)
+        return AgentReply(status="quote_ready", message="9500 DA", lines=[])
 
     async def fake_send_message(phone_number_id, to, text):
         pass
@@ -228,7 +234,7 @@ async def test_post_passes_prior_history_to_agent(client, session, monkeypatch):
 
     async def fake_run_agent(session, history, conversation_id=None, business_id=None):
         seen_history["value"] = history
-        return AgentReply(status="quote_ready", message="9500 DA", lines=[], confidence=95)
+        return AgentReply(status="quote_ready", message="9500 DA", lines=[])
 
     async def fake_send_message(phone_number_id, to, text):
         pass
@@ -262,11 +268,11 @@ async def test_post_unknown_phone_number_id_returns_200_without_saving(client, s
     assert result.scalars().all() == []
 
 
-async def test_post_holds_low_confidence_reply(client, session, monkeypatch):
+async def test_post_holds_bad_reply(client, session, monkeypatch):
     await make_business(session, whatsapp_phone_number_id=PHONE_NUMBER_ID)
 
     async def fake_run_agent(session, history, conversation_id=None, business_id=None):
-        return AgentReply(status="needs_info", message="ça va, et toi ?", lines=[], confidence=15)
+        return AgentReply(status="needs_info", message="ого_thought", lines=[], bad_reply=True)
 
     sent = {}
 
@@ -290,15 +296,15 @@ async def test_post_holds_low_confidence_reply(client, session, monkeypatch):
     quotes = result.scalars().all()
     assert len(quotes) == 1
     assert quotes[0].status == QuoteStatus.pending
-    assert quotes[0].hold_reason == HoldReason.low_confidence
-    assert quotes[0].draft_message == "ça va, et toi ?"
+    assert quotes[0].hold_reason == HoldReason.bad_reply
+    assert quotes[0].draft_message == "ого_thought"
 
 
-async def test_post_holds_rate_limited_reply_even_if_confident(client, session, monkeypatch):
+async def test_post_holds_rate_limited_reply(client, session, monkeypatch):
     await make_business(session, whatsapp_phone_number_id=PHONE_NUMBER_ID)
 
     async def fake_run_agent(session, history, conversation_id=None, business_id=None):
-        return AgentReply(status="quote_ready", message="9500 DA", lines=[], confidence=95)
+        return AgentReply(status="quote_ready", message="9500 DA", lines=[])
 
     async def always_rate_limited(conversation_id):
         return True
@@ -323,7 +329,7 @@ async def test_post_records_auto_sent_quote(client, session, monkeypatch):
     await make_business(session, whatsapp_phone_number_id=PHONE_NUMBER_ID)
 
     async def fake_run_agent(session, history, conversation_id=None, business_id=None):
-        return AgentReply(status="quote_ready", message="9500 DA", lines=[_LINE], confidence=95)
+        return AgentReply(status="quote_ready", message="9500 DA", lines=[_LINE])
 
     async def fake_send_message(phone_number_id, to, text):
         pass
@@ -341,7 +347,7 @@ async def test_post_records_auto_sent_quote(client, session, monkeypatch):
     quotes = result.scalars().all()
     assert len(quotes) == 1
     assert quotes[0].status == QuoteStatus.auto_sent
-    assert quotes[0].confidence == 95
+    assert quotes[0].hold_reason is None
 
 
 async def test_post_confirms_order_when_client_confirms(client, session, monkeypatch):
@@ -352,7 +358,7 @@ async def test_post_confirms_order_when_client_confirms(client, session, monkeyp
     )
     await save_message(session, conversation.id, Sender.client, "500 flyers, chhal?")
     await save_message(session, conversation.id, Sender.agent, "9500 DA")
-    await save_quote(session, conversation.id, "9500 DA", 95, [_LINE], QuoteStatus.auto_sent)
+    await save_quote(session, conversation.id, "9500 DA", [_LINE], QuoteStatus.auto_sent)
 
     responses = [
         graph_tool_call_content("confirm_order", {}),
@@ -382,7 +388,7 @@ async def test_auto_sent_reply_without_price_is_only_a_message(client, session, 
     await make_business(session, whatsapp_phone_number_id=PHONE_NUMBER_ID)
 
     async def fake_run_agent(session, history, conversation_id=None, business_id=None):
-        return AgentReply(status="needs_info", message="salam !", lines=[], confidence=95)
+        return AgentReply(status="needs_info", message="salam !", lines=[])
 
     async def fake_send_message(phone_number_id, to, text):
         pass
@@ -400,16 +406,17 @@ async def test_auto_sent_reply_without_price_is_only_a_message(client, session, 
 
 
 @pytest.mark.parametrize(
-    ("mode", "confidence", "hold_reason"),
+    ("mode", "lines", "hold_reason"),
     [
-        (AgentMode.balanced, 75, None),
-        (AgentMode.careful, 89, HoldReason.low_confidence),
-        (AgentMode.careful, 90, None),
-        (AgentMode.ask_always, 100, HoldReason.ask_always),
+        (AgentMode.balanced, [_LINE], None),
+        (AgentMode.careful, [_LINE], HoldReason.careful_mode),
+        (AgentMode.careful, [], None),
+        (AgentMode.ask_always, [_LINE], HoldReason.ask_always),
+        (AgentMode.ask_always, [], HoldReason.ask_always),
     ],
 )
 async def test_agent_mode_decides_what_waits(
-    client, session, monkeypatch, mode, confidence, hold_reason
+    client, session, monkeypatch, mode, lines, hold_reason
 ):
     await make_business(session, whatsapp_phone_number_id=PHONE_NUMBER_ID, agent_mode=mode)
     await session.commit()
@@ -417,7 +424,9 @@ async def test_agent_mode_decides_what_waits(
 
     async def fake_run_agent(session, history, conversation_id=None, business_id=None):
         return AgentReply(
-            status="quote_ready", message="9500 DA", lines=[_LINE], confidence=confidence
+            status="quote_ready" if lines else "needs_info",
+            message="9500 DA" if lines else "Quelle quantité ?",
+            lines=lines,
         )
 
     async def fake_send_message(phone_number_id, to, text):
@@ -430,10 +439,142 @@ async def test_agent_mode_decides_what_waits(
     headers = {"X-Hub-Signature-256": _sign(body_bytes), "Content-Type": "application/json"}
     await client.post("/api/v1/webhooks/whatsapp", content=body_bytes, headers=headers)
 
-    quote = (await session.execute(select(Quote))).scalar_one()
-    assert quote.hold_reason == hold_reason
-    assert quote.status == (QuoteStatus.pending if hold_reason else QuoteStatus.auto_sent)
-    assert sent == ([] if hold_reason else ["9500 DA"])
+    quotes = (await session.execute(select(Quote))).scalars().all()
+    if hold_reason or lines:
+        assert len(quotes) == 1
+        assert quotes[0].hold_reason == hold_reason
+        assert quotes[0].status == (QuoteStatus.pending if hold_reason else QuoteStatus.auto_sent)
+    else:
+        assert quotes == []
+    expected_text = "9500 DA" if lines else "Quelle quantité ?"
+    assert sent == ([] if hold_reason else [expected_text])
+
+
+_SECOND_LINE = PriceBreakdown(
+    item_id=uuid.UUID("22222222-2222-2222-2222-222222222222"),
+    name="Carte de visite",
+    unit="carte",
+    quantity=200,
+    unit_price=8,
+    applied_min_qty=100,
+    total=1600,
+)
+
+
+@pytest.mark.parametrize(
+    ("max_total", "lines", "hold_reason"),
+    [
+        (9500, [_LINE], None),
+        (9499, [_LINE], HoldReason.total_too_high),
+        (11100, [_LINE, _SECOND_LINE], None),
+        (11000, [_LINE, _SECOND_LINE], HoldReason.total_too_high),
+        (100, [], None),
+    ],
+)
+async def test_max_auto_quote_total_holds_quotes_above_limit(
+    client, session, monkeypatch, max_total, lines, hold_reason
+):
+    await make_business(
+        session,
+        whatsapp_phone_number_id=PHONE_NUMBER_ID,
+        max_auto_quote_total=max_total,
+    )
+    await session.commit()
+    sent = []
+
+    async def fake_run_agent(session, history, conversation_id=None, business_id=None):
+        return AgentReply(
+            status="quote_ready" if lines else "needs_info",
+            message="9500 DA" if lines else "Quelle quantité ?",
+            lines=lines,
+        )
+
+    async def fake_send_message(phone_number_id, to, text):
+        sent.append(text)
+
+    monkeypatch.setattr("app.routers.webhooks.whatsapp.run_agent", fake_run_agent)
+    monkeypatch.setattr("app.routers.webhooks.whatsapp.send_message", fake_send_message)
+
+    body_bytes = json.dumps(_payload()).encode()
+    headers = {"X-Hub-Signature-256": _sign(body_bytes), "Content-Type": "application/json"}
+    await client.post("/api/v1/webhooks/whatsapp", content=body_bytes, headers=headers)
+
+    quotes = (await session.execute(select(Quote))).scalars().all()
+    if hold_reason or lines:
+        assert len(quotes) == 1
+        assert quotes[0].hold_reason == hold_reason
+        assert quotes[0].status == (QuoteStatus.pending if hold_reason else QuoteStatus.auto_sent)
+    else:
+        assert quotes == []
+    expected_text = "9500 DA" if lines else "Quelle quantité ?"
+    assert sent == ([] if hold_reason else [expected_text])
+
+
+def test_pick_hold_reason_precedence():
+    base = dict(status="quote_ready", message="9500 DA", lines=[_LINE])
+    assert (
+        pick_hold_reason(
+            AgentReply(**base, bad_reply=True, price_mismatch=True, asks_owner=True),
+            mode=AgentMode.ask_always,
+            max_auto_quote_total=100,
+            rate_limited=True,
+        )
+        == HoldReason.bad_reply
+    )
+    assert (
+        pick_hold_reason(
+            AgentReply(**base, price_mismatch=True, asks_owner=True),
+            mode=AgentMode.ask_always,
+            max_auto_quote_total=100,
+            rate_limited=True,
+        )
+        == HoldReason.price_mismatch
+    )
+    assert (
+        pick_hold_reason(
+            AgentReply(**base, asks_owner=True),
+            mode=AgentMode.ask_always,
+            max_auto_quote_total=100,
+            rate_limited=True,
+        )
+        == HoldReason.asks_owner
+    )
+    assert (
+        pick_hold_reason(
+            AgentReply(**base),
+            mode=AgentMode.ask_always,
+            max_auto_quote_total=100,
+            rate_limited=True,
+        )
+        == HoldReason.rate_limited
+    )
+    assert (
+        pick_hold_reason(
+            AgentReply(**base),
+            mode=AgentMode.ask_always,
+            max_auto_quote_total=100,
+            rate_limited=False,
+        )
+        == HoldReason.ask_always
+    )
+    assert (
+        pick_hold_reason(
+            AgentReply(**base),
+            mode=AgentMode.careful,
+            max_auto_quote_total=100,
+            rate_limited=False,
+        )
+        == HoldReason.careful_mode
+    )
+    assert (
+        pick_hold_reason(
+            AgentReply(**base),
+            mode=AgentMode.balanced,
+            max_auto_quote_total=100,
+            rate_limited=False,
+        )
+        == HoldReason.total_too_high
+    )
 
 
 async def test_agent_off_only_saves_the_client_message(client, session, monkeypatch):
