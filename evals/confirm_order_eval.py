@@ -24,6 +24,7 @@ from app.models.order import Order
 from app.models.quote import QuoteStatus
 from app.schemas.pricing import PriceBreakdown
 from app.services.quotes import save_quote
+from evals._gemini import install_patient_client
 
 logger = logging.getLogger(__name__)
 
@@ -99,13 +100,10 @@ async def run_case(session: AsyncSession, case: dict) -> bool:
 
 
 async def main(verbose: bool) -> None:
+    install_patient_client()
     correct = 0
     async with async_session_factory() as session:
         for i, case in enumerate(CASES):
-            if i > 0:
-                # stays under Gemini's free-tier rate limit (15 requests/min) —
-                # each case makes 2+ real calls.
-                await asyncio.sleep(10)
             logger.info("--- case %d/%d: %r ---", i + 1, len(CASES), case["confirm_text"])
             ok = await run_case(session, case)
             correct += 1 if ok else 0
