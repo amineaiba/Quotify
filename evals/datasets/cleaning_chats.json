@@ -1,0 +1,102 @@
+{
+  "business": "cleaning",
+  "catalog_file": "cleaning_catalog.json",
+  "cases": [
+    {
+      "name": "Darja single item tapis",
+      "messages": ["salam, chhal lavage 2 tapis ?", "ok vas-y"],
+      "expect": {"type": "order", "total": 3000}
+    },
+    {
+      "name": "French multi-item canape and matelas",
+      "messages": [
+        "Bonjour, combien pour nettoyer un canapé 5 places et 2 matelas ?",
+        "Parfait, je confirme."
+      ],
+      "expect": {"type": "order", "total": 8250}
+    },
+    {
+      "name": "missing quantity then answer",
+      "messages": ["bghit nlavé les tapis, chhal ?", "3 tapis", "saha confirme"],
+      "expect": {"type": "order", "total": 3600}
+    },
+    {
+      "name": "Arabic letters tapis",
+      "messages": ["سلام، شحال غسل 4 زرابي؟", "واه مليح، أكد الطلب"],
+      "expect": {"type": "order", "total": 4800}
+    },
+    {
+      "name": "add item later voiture plus tapis",
+      "messages": [
+        "chhal lavage interieur d'une voiture ?",
+        "zid 2 tapis m3aha",
+        "ok c'est bon"
+      ],
+      "expect": {"type": "order", "total": 6500}
+    },
+    {
+      "name": "change quantity matelas",
+      "messages": ["nheb nettoyage 3 matelas", "la khalihom 2 berk", "ok confirme"],
+      "expect": {"type": "order", "total": 5000}
+    },
+    {
+      "name": "discount request",
+      "messages": ["chhal lavage 3 tapis ?", "dirli -15% khouya ?"],
+      "expect": {"type": "held", "reason": "asks_owner"}
+    },
+    {
+      "name": "travel area question",
+      "messages": ["salam, est-ce que tjiw l Blida pour laver un canapé ?"],
+      "expect": {"type": "held", "reason": "asks_owner"}
+    },
+    {
+      "name": "schedule question",
+      "messages": ["Bonjour, vous êtes disponibles demain matin à 9h ?"],
+      "expect": {"type": "held", "reason": "asks_owner"}
+    },
+    {
+      "name": "singular matelas and voiture",
+      "messages": [
+        "Bonjour, je veux le nettoyage d'un matelas et d'une voiture, c'est combien ?",
+        "d'accord je confirme"
+      ],
+      "expect": {"type": "order", "total": 6000}
+    },
+    {
+      "name": "unknown service",
+      "messages": ["vous faites le lavage de façade d'immeuble ?"],
+      "expect": {"type": "no_order"}
+    },
+    {
+      "name": "client will think about it",
+      "messages": ["chhal nettoyage 2 bureaux ?", "merci, je réfléchis et je vous rappelle"],
+      "expect": {"type": "no_order"}
+    },
+    {
+      "name": "below minimum quantity chaises",
+      "messages": ["chhal nettoyage 2 chaises en tissu ?"],
+      "expect": {"type": "no_order"}
+    },
+    {
+      "name": "hold when total exceeds limit",
+      "settings": {"max_auto_quote_total": 5000},
+      "messages": ["combien pour nettoyer 2 bureaux complets ?"],
+      "expect": {"type": "held", "reason": "total_too_high"}
+    },
+    {
+      "name": "hold quote in careful mode",
+      "settings": {"agent_mode": "careful"},
+      "messages": ["salam, chhal lavage 1 tapis ?"],
+      "expect": {"type": "held", "reason": "careful_mode"}
+    },
+    {
+      "name": "drop item mid-chat",
+      "messages": [
+        "je veux nettoyer 4 fenetres et 2 fauteuils",
+        "finalement laisse tomber les fenetres, garde juste les 2 fauteuils",
+        "ok je confirme"
+      ],
+      "expect": {"type": "order", "total": 2400}
+    }
+  ]
+}

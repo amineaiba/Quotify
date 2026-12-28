@@ -1,0 +1,50 @@
+[
+  {
+    "text": "salam khouya, chhal lavage ta3 3 tapis ?",
+    "gold": "Lavage tapis standard"
+  },
+  {
+    "text": "bonjour, combien pour nettoyer un canape 5 places ?",
+    "gold": "Nettoyage canape par place"
+  },
+  {
+    "text": "bghit nlavé 2 matelas avec desinfection",
+    "gold": "Nettoyage matelas desinfection"
+  },
+  {
+    "text": "chhal lavage interieur tomobile ?",
+    "gold": "Lavage interieur voiture"
+  },
+  {
+    "text": "je veux nettoyer 6 fenetres chez moi, c'est combien ?",
+    "gold": "Nettoyage vitres fenetre"
+  },
+  {
+    "text": "prix nettoyage de 2 bureaux svp",
+    "gold": "Nettoyage bureau complet"
+  },
+  {
+    "text": "slm, 6 chaises en tissu tlavéwhom ?",
+    "gold": "Nettoyage chaise tissu"
+  },
+  {
+    "text": "combien pour nettoyer 2 fauteuils ?",
+    "gold": "Nettoyage fauteuil individuel"
+  },
+  {
+    "text": "سلام، شحال غسل 4 زرابي ؟",
+    "gold": "Lavage tapis standard"
+  },
+  {
+    "text": "سلام بغيت نغسل صالون 6 بلايص",
+    "gold": "Nettoyage canape par place"
+  },
+  {
+    "text": "vous faites le nettoyage de facade d'immeuble en hauteur ?",
+    "gold": null
+  },
+  {
+    "text": "tjiw l Blida wela ghir Alger ?",
+    "gold": null
+  }
+]

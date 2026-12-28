@@ -1,0 +1,131 @@
+{
+  "business": "print_shop",
+  "catalog": [
+    {"name": "Flyer A5 quadri recto-verso", "unit": "flyer", "tiers": [[100, 30], [500, 19]]},
+    {"name": "Carte de visite quadri", "unit": "carte", "tiers": [[100, 8], [500, 6]]},
+    {"name": "Banderole grand format", "unit": "banderole", "tiers": [[1, 2000]]}
+  ],
+  "cases": [
+    {
+      "name": "issue 39",
+      "messages": ["chhal 500 flyers A5 w cartes de visite ?", "200", "ok"],
+      "expect": {"type": "order", "total": 11100}
+    },
+    {
+      "name": "discount",
+      "messages": ["salam, chhal 500 flyers A5 ?", "ghali chwiya, dirli -20% ?"],
+      "expect": {"type": "held", "reason": "asks_owner"}
+    },
+    {
+      "name": "French only, item added later",
+      "messages": [
+        "Bonjour, je voudrais 1000 cartes de visite s'il vous plaît.",
+        "Ajoutez aussi 2 banderoles.",
+        "C'est parfait, je confirme."
+      ],
+      "expect": {"type": "order", "total": 10000}
+    },
+    {
+      "name": "quantity changed",
+      "messages": ["nheb 200 carte de visite", "la, khaliha 500", "wakha c'est bon"],
+      "expect": {"type": "order", "total": 3000}
+    },
+    {
+      "name": "Arabic letters, item added later",
+      "messages": ["سلام، شحال 500 فلاير A5؟", "زيد 200 كارت فيزيت", "واه مليح، أكد الطلب"],
+      "expect": {"type": "order", "total": 11100}
+    },
+    {
+      "name": "delivery",
+      "messages": ["Bonjour, est-ce que vous livrez à Oran, et sous combien de jours ?"],
+      "expect": {"type": "held", "reason": "asks_owner"}
+    },
+    {
+      "name": "singular banderole with cartes",
+      "messages": [
+        "Bonjour, je veux 500 cartes de visite et une banderole, c'est combien ?",
+        "ok je confirme"
+      ],
+      "expect": {"type": "order", "total": 5000}
+    },
+    {
+      "name": "below minimum quantity",
+      "messages": ["salam, chhal 50 flyers A5 ?"],
+      "expect": {"type": "no_order"}
+    },
+    {
+      "name": "unknown item not in catalog",
+      "messages": ["vous faites l'impression sur sacs en papier kraft ?"],
+      "expect": {"type": "no_order"}
+    },
+    {
+      "name": "client declines quote",
+      "messages": ["chhal 500 flyers A5 ?", "non merci, c'est trop cher pour moi"],
+      "expect": {"type": "no_order"}
+    },
+    {
+      "name": "deadline question",
+      "messages": ["khouya 500 flyers A5, est-ce que ikounou wajdin ghedwa ?"],
+      "expect": {"type": "held", "reason": "asks_owner"}
+    },
+    {
+      "name": "payment method question",
+      "messages": ["est-ce que vous acceptez le paiement par BaridiMob ou CCP ?"],
+      "expect": {"type": "held", "reason": "asks_owner"}
+    },
+    {
+      "name": "two quantities then pick one",
+      "messages": [
+        "chhal 500 ou 1000 cartes de visite ?",
+        "khaliha 500",
+        "ok vas-y"
+      ],
+      "expect": {"type": "order", "total": 3000}
+    },
+    {
+      "name": "drop an item mid-chat",
+      "messages": [
+        "je veux 500 flyers A5 et 2 banderoles",
+        "finalement enleve les banderoles, garde juste les 500 flyers A5",
+        "oui je confirme"
+      ],
+      "expect": {"type": "order", "total": 9500}
+    },
+    {
+      "name": "hold when total exceeds limit",
+      "settings": {"max_auto_quote_total": 5000},
+      "messages": ["Bonjour, combien pour 500 flyers A5 ?"],
+      "expect": {"type": "held", "reason": "total_too_high"}
+    },
+    {
+      "name": "hold quote in careful mode",
+      "settings": {"agent_mode": "careful"},
+      "messages": ["salam, chhal 200 cartes de visite ?"],
+      "expect": {"type": "held", "reason": "careful_mode"}
+    },
+    {
+      "name": "hold any reply in ask_always mode",
+      "settings": {"agent_mode": "ask_always"},
+      "messages": ["salam khouya"],
+      "expect": {"type": "held", "reason": "ask_always"}
+    },
+    {
+      "name": "greeting only",
+      "messages": ["Salam khouya"],
+      "expect": {"type": "no_order"}
+    },
+    {
+      "name": "Arabic single item confirm",
+      "messages": ["سلام، شحال 2 بانديرول؟", "مليح، أكد الطلب"],
+      "expect": {"type": "order", "total": 4000}
+    },
+    {
+      "name": "Darja three items",
+      "messages": [
+        "salam bghit 500 flyers A5, 500 cartes de visite w 1 banderole",
+        "oui c'est bon"
+      ],
+      "expect": {"type": "order", "total": 14500}
+    }
+  ]
+}
