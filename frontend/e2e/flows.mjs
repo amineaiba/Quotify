@@ -115,7 +115,7 @@ export async function flows() {
 
   await scenario("confirming the edited quote orders the new total", async () => {
     await visit(desk, "/settings");
-    await chooseMode(/Équilibré/);
+    await chooseMode(/Automatique/);
     await whatsapp("213660000002", "Client Deux", "ok");
     const order = await until("order", () => orderOf("Client Deux"));
     assert.equal(order.quote.subtotal, 1500);

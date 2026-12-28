@@ -15,8 +15,13 @@ from app.services.quotes import save_quote
 from tests.conftest import register_and_login
 
 _LINE = PriceBreakdown(
-    item_id="11111111-1111-1111-1111-111111111111", name="Faïence 20x20", unit="m2",
-    quantity=6, unit_price=2400, applied_min_qty=1, total=14400,
+    item_id="11111111-1111-1111-1111-111111111111",
+    name="Faïence 20x20",
+    unit="m2",
+    quantity=6,
+    unit_price=2400,
+    applied_min_qty=1,
+    total=14400,
 )
 
 
@@ -43,12 +48,12 @@ async def test_list_quotes_scoped_and_filterable(client, session):
 
     cl = await get_or_create_client(session, business_id, "+213555000000", name="Amine")
     conv = await get_or_create_conversation(session, business_id, cl.id, Channel.whatsapp)
-    await save_quote(session, conv.id, "9500 DA", 92, [_LINE], QuoteStatus.pending)
-    await save_quote(session, conv.id, "already sent", 95, [_LINE], QuoteStatus.auto_sent)
+    await save_quote(session, conv.id, "9500 DA", [_LINE], QuoteStatus.pending)
+    await save_quote(session, conv.id, "already sent", [_LINE], QuoteStatus.auto_sent)
 
     other_cl = await get_or_create_client(session, other_id, "+213555000009", name="Stranger")
     other_conv = await get_or_create_conversation(session, other_id, other_cl.id, Channel.whatsapp)
-    await save_quote(session, other_conv.id, "not mine", 90, [_LINE], QuoteStatus.pending)
+    await save_quote(session, other_conv.id, "not mine", [_LINE], QuoteStatus.pending)
 
     response = await client.get("/api/v1/quotes", headers=headers)
     assert response.status_code == 200
@@ -72,7 +77,7 @@ async def test_approve_quote_sends_message_and_updates_status(client, session, m
     business_id = await _business_id(session, "c@atelier.dz")
     cl = await get_or_create_client(session, business_id, "+213555000000", name="Amine")
     conv = await get_or_create_conversation(session, business_id, cl.id, Channel.whatsapp)
-    quote = await save_quote(session, conv.id, "9500 DA", 60, [_LINE], QuoteStatus.pending)
+    quote = await save_quote(session, conv.id, "9500 DA", [_LINE], QuoteStatus.pending)
 
     sent = {}
 
@@ -111,7 +116,7 @@ async def test_approve_quote_returns_409_when_not_pending(client, session, monke
     business_id = await _business_id(session, "d@atelier.dz")
     cl = await get_or_create_client(session, business_id, "+213555000000", name="Amine")
     conv = await get_or_create_conversation(session, business_id, cl.id, Channel.whatsapp)
-    quote = await save_quote(session, conv.id, "9500 DA", 95, [_LINE], QuoteStatus.auto_sent)
+    quote = await save_quote(session, conv.id, "9500 DA", [_LINE], QuoteStatus.auto_sent)
 
     async def fake_send_message(phone_number_id, to, text):
         pass
@@ -141,7 +146,7 @@ async def test_approve_quote_from_another_business_returns_404(client, session):
     business_b = await _business_id(session, "g@atelier.dz")
     cl = await get_or_create_client(session, business_b, "+213555000000", name="Stranger")
     conv = await get_or_create_conversation(session, business_b, cl.id, Channel.whatsapp)
-    quote = await save_quote(session, conv.id, "9500 DA", 60, [_LINE], QuoteStatus.pending)
+    quote = await save_quote(session, conv.id, "9500 DA", [_LINE], QuoteStatus.pending)
 
     response = await client.post(
         f"/api/v1/quotes/{quote.id}/approve", json={"message": "hi"}, headers=headers_a
@@ -155,7 +160,7 @@ async def test_reject_quote_sets_status_and_sends_nothing(client, session, monke
     business_id = await _business_id(session, "h@atelier.dz")
     cl = await get_or_create_client(session, business_id, "+213555000000", name="Amine")
     conv = await get_or_create_conversation(session, business_id, cl.id, Channel.whatsapp)
-    quote = await save_quote(session, conv.id, "9500 DA", 40, [_LINE], QuoteStatus.pending)
+    quote = await save_quote(session, conv.id, "9500 DA", [_LINE], QuoteStatus.pending)
 
     sent = {}
 
@@ -170,9 +175,7 @@ async def test_reject_quote_sets_status_and_sends_nothing(client, session, monke
     assert response.json()["status"] == "rejected"
     assert "called" not in sent
 
-    messages = await session.execute(
-        select(Message).where(Message.conversation_id == conv.id)
-    )
+    messages = await session.execute(select(Message).where(Message.conversation_id == conv.id))
     assert messages.scalars().all() == []
 
 
@@ -181,7 +184,7 @@ async def test_reject_quote_returns_409_when_not_pending(client, session):
     business_id = await _business_id(session, "i@atelier.dz")
     cl = await get_or_create_client(session, business_id, "+213555000000", name="Amine")
     conv = await get_or_create_conversation(session, business_id, cl.id, Channel.whatsapp)
-    quote = await save_quote(session, conv.id, "9500 DA", 40, [_LINE], QuoteStatus.rejected)
+    quote = await save_quote(session, conv.id, "9500 DA", [_LINE], QuoteStatus.rejected)
 
     response = await client.post(f"/api/v1/quotes/{quote.id}/reject", headers=headers)
 
@@ -196,7 +199,7 @@ async def _pending_quote(client, session, lines):
     await save_message(session, conv.id, Sender.client, "salam")
     await save_message(session, conv.id, Sender.client, "chhal 6 m2?")
     await save_message(session, conv.id, Sender.agent, "un instant")
-    quote = await save_quote(session, conv.id, "devis", 40, lines, QuoteStatus.pending)
+    quote = await save_quote(session, conv.id, "devis", lines, QuoteStatus.pending)
     await save_message(session, conv.id, Sender.client, "allo?")
     return headers, conv, quote
 
@@ -213,8 +216,8 @@ def _mute_whatsapp(monkeypatch) -> list[str]:
 
 async def test_history_has_priced_quotes_only_pending_has_every_held_reply(client, session):
     headers, conv, _ = await _pending_quote(client, session, [])
-    await save_quote(session, conv.id, "rejected, no price", 40, [], QuoteStatus.rejected)
-    await save_quote(session, conv.id, "sent", 95, [_LINE], QuoteStatus.auto_sent)
+    await save_quote(session, conv.id, "rejected, no price", [], QuoteStatus.rejected)
+    await save_quote(session, conv.id, "sent", [_LINE], QuoteStatus.auto_sent)
 
     history = await client.get("/api/v1/quotes", headers=headers)
     pending = await client.get("/api/v1/quotes", params={"status": "pending"}, headers=headers)

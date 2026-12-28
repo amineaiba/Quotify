@@ -48,7 +48,6 @@ async def _add_quote(session, conversation_id, quote_status, lines=None) -> Quot
     quote = Quote(
         conversation_id=conversation_id,
         draft_message="9500 DA",
-        confidence=95,
         status=quote_status,
         lines=lines,
     )

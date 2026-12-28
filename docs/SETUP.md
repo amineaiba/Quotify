@@ -119,8 +119,8 @@ uv run python -m evals.recall_at_k
 
 **Agent**
 
-- The confidence score comes from the AI itself.
 - The AI decides when a question is for the owner. If it answers a rule by itself with no amount, code does not see it.
+- If the AI writes a price without calling `calc_price` and without a currency symbol, code does not recognize it as a price.
 - The whole conversation goes to Gemini each time, with no limit on its length.
 - No answers from business information like opening hours, and no follow-up messages.
 

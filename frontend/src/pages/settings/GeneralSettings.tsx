@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "../../components/Button";
 import { LanguageSelect } from "../../components/LanguageSelect";
 import { useToast } from "../../components/Toast";
@@ -6,7 +6,6 @@ import { useAuth } from "../../lib/AuthContext";
 import type { Me } from "../../lib/business";
 import { DICTIONARIES, useI18n } from "../../lib/i18n/I18nContext";
 import { inputClass } from "../../lib/styles";
-import { useUnsavedGuard } from "../../lib/useUnsavedGuard";
 import type { Theme } from "../../lib/useTheme";
 import { Knob } from "./Knob";
 import { SaveState } from "./SaveState";
@@ -14,13 +13,28 @@ import { useSaveMe } from "./useSaveMe";
 
 export type ThemeProps = { theme: Theme; onToggleTheme: () => void };
 
-export function GeneralSettings({ me, theme, onToggleTheme }: { me: Me } & ThemeProps) {
+type GeneralSettingsProps = {
+  me: Me;
+  canLeave: () => Promise<boolean>;
+  onDirtyChange: (dirty: boolean) => void;
+} & ThemeProps;
+
+export function GeneralSettings({
+  me,
+  canLeave,
+  onDirtyChange,
+  theme,
+  onToggleTheme,
+}: GeneralSettingsProps) {
   const { t } = useI18n();
   const { logout } = useAuth();
   const toast = useToast();
   const save = useSaveMe();
   const [name, setName] = useState(me.name);
-  const canLeave = useUnsavedGuard(name.trim() !== me.name);
+  const dirty = name.trim() !== me.name;
+  useEffect(() => {
+    onDirtyChange(dirty);
+  }, [dirty, onDirtyChange]);
 
   return (
     <section className="flex flex-col gap-4 rounded-xl bg-surface p-5">

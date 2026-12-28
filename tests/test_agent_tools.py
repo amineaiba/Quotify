@@ -79,7 +79,6 @@ async def _make_conversation_with_auto_sent_quote(session) -> Conversation:
     quote = Quote(
         conversation_id=conversation.id,
         draft_message="9500 DA",
-        confidence=95,
         status=QuoteStatus.auto_sent,
         lines=[{"item_id": str(uuid.uuid4()), "total": 9500}],
     )

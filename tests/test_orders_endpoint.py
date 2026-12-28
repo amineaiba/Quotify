@@ -11,8 +11,13 @@ from app.services.quotes import save_quote
 from tests.conftest import register_and_login
 
 _LINE = PriceBreakdown(
-    item_id="11111111-1111-1111-1111-111111111111", name="Faïence 20x20", unit="m2",
-    quantity=6, unit_price=2400, applied_min_qty=1, total=14400,
+    item_id="11111111-1111-1111-1111-111111111111",
+    name="Faïence 20x20",
+    unit="m2",
+    quantity=6,
+    unit_price=2400,
+    applied_min_qty=1,
+    total=14400,
 )
 
 
@@ -39,12 +44,12 @@ async def test_list_orders_returns_scoped_data(client, session):
 
     cl = await get_or_create_client(session, business_id, "+213555000000", name="Amine")
     conv = await get_or_create_conversation(session, business_id, cl.id, Channel.whatsapp)
-    await save_quote(session, conv.id, "devis", 95, [_LINE], QuoteStatus.auto_sent)
+    await save_quote(session, conv.id, "devis", [_LINE], QuoteStatus.auto_sent)
     await confirm_order(session, conv.id)
 
     other_cl = await get_or_create_client(session, other_id, "+213555000009", name="Stranger")
     other_conv = await get_or_create_conversation(session, other_id, other_cl.id, Channel.whatsapp)
-    await save_quote(session, other_conv.id, "devis", 95, [_LINE], QuoteStatus.auto_sent)
+    await save_quote(session, other_conv.id, "devis", [_LINE], QuoteStatus.auto_sent)
     await confirm_order(session, other_conv.id)
 
     response = await client.get("/api/v1/orders", headers=headers)
@@ -62,7 +67,7 @@ async def test_get_order_returns_detail(client, session):
     business_id = await _business_id(session, "d@atelier.dz")
     cl = await get_or_create_client(session, business_id, "+213555000000", name="Amine")
     conv = await get_or_create_conversation(session, business_id, cl.id, Channel.whatsapp)
-    await save_quote(session, conv.id, "devis", 95, [_LINE], QuoteStatus.auto_sent)
+    await save_quote(session, conv.id, "devis", [_LINE], QuoteStatus.auto_sent)
     order = await confirm_order(session, conv.id)
 
     response = await client.get(f"/api/v1/orders/{order.id}", headers=headers)
@@ -81,7 +86,7 @@ async def test_get_order_from_another_business_returns_404(client, session):
     business_b = await _business_id(session, "f@atelier.dz")
     cl = await get_or_create_client(session, business_b, "+213555000000", name="Stranger")
     conv = await get_or_create_conversation(session, business_b, cl.id, Channel.whatsapp)
-    await save_quote(session, conv.id, "devis", 95, [_LINE], QuoteStatus.auto_sent)
+    await save_quote(session, conv.id, "devis", [_LINE], QuoteStatus.auto_sent)
     order = await confirm_order(session, conv.id)
 
     response = await client.get(f"/api/v1/orders/{order.id}", headers=headers_a)
@@ -102,7 +107,7 @@ async def _order(client, session, email):
     business_id = await _business_id(session, email)
     cl = await get_or_create_client(session, business_id, "+213555000000")
     conv = await get_or_create_conversation(session, business_id, cl.id, Channel.whatsapp)
-    await save_quote(session, conv.id, "devis", 95, [_LINE], QuoteStatus.auto_sent)
+    await save_quote(session, conv.id, "devis", [_LINE], QuoteStatus.auto_sent)
     order = await confirm_order(session, conv.id)
     return headers, f"/api/v1/orders/{order.id}"
 

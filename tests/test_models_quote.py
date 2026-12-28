@@ -37,7 +37,6 @@ async def test_create_auto_sent_quote(session):
     quote = Quote(
         conversation_id=conversation.id,
         draft_message="9500 DA",
-        confidence=92,
         status=QuoteStatus.auto_sent,
         lines=[{"item_id": str(uuid.uuid4()), "total": 9500}],
     )
@@ -56,15 +55,14 @@ async def test_create_pending_quote_with_hold_reason(session):
     quote = Quote(
         conversation_id=conversation.id,
         draft_message="salut, ça va ?",
-        confidence=20,
         status=QuoteStatus.pending,
-        hold_reason=HoldReason.low_confidence,
+        hold_reason=HoldReason.bad_reply,
     )
     session.add(quote)
     await session.commit()
 
     assert quote.status == QuoteStatus.pending
-    assert quote.hold_reason == HoldReason.low_confidence
+    assert quote.hold_reason == HoldReason.bad_reply
     assert quote.lines is None
 
 

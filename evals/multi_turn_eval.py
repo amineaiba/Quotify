@@ -49,9 +49,7 @@ async def fake_send_message(phone_number_id: str, to: str, text: str) -> None:
 
 async def recorded_dispatch(session, name, args, *ids) -> dict:
     result = await real_dispatch(session, name, args, *ids)
-    shown = (
-        [item["name"] for item in result["items"]] if name == "search_catalog" else result
-    )
+    shown = [item["name"] for item in result["items"]] if name == "search_catalog" else result
     TOOL_CALLS.append(f"{name}({args}) -> {shown}")
     return result
 
@@ -165,7 +163,7 @@ async def run_case(business_id: uuid.UUID, case: tuple) -> bool:
             out.append(f"agent: {sent}")
         elif len(held) > len(result.held):
             last = held[-1]
-            out.append(f"HELD ({last.hold_reason}, {last.confidence}): {last.draft_message}")
+            out.append(f"HELD ({last.hold_reason}): {last.draft_message}")
         else:
             out.append("NO REPLY: see the error above")
             break

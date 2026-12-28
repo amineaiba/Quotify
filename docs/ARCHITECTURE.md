@@ -79,6 +79,7 @@ erDiagram
         bool is_verified
         bool agent_enabled
         string agent_mode "ask_always | careful | balanced"
+        int max_auto_quote_total "nullable — hold quotes above this total in balanced mode"
         datetime created_at
     }
     CLIENT {
@@ -132,9 +133,8 @@ erDiagram
         uuid conversation_id FK
         string draft_message
         string final_message "nullable — set when staff approves (the text that was sent)"
-        int confidence "nullable — agent's self-reported 0-100 score"
         string status "pending | approved | rejected | auto_sent"
-        string hold_reason "nullable — low_confidence | rate_limited | ask_always | price_mismatch | asks_owner"
+        string hold_reason "nullable — rate_limited | ask_always | careful_mode | total_too_high | price_mismatch | asks_owner | bad_reply"
         json lines "nullable — price breakdown, with the totals the owner sent"
         datetime created_at
         datetime reviewed_at "nullable — set on approve or reject"
@@ -190,7 +190,7 @@ sequenceDiagram
         T-->>L: result (or caught domain error)
     end
     Note over L: amounts differ from the prices — ask the model once to repair
-    L-->>R: AgentReply(status, message, lines, price_mismatch, asks_owner)
+    L-->>R: AgentReply(status, message, lines, bad_reply, price_mismatch, asks_owner)
     alt conversation_id given
         R->>DB: save agent reply
     end
@@ -245,12 +245,12 @@ is still wrong, it is held with `price_mismatch`.
 
 `ask_owner` is a tool that does nothing by itself. The model calls it for a
 discount, a delivery or any rule that is not in the catalog. The call is the
-signal: the reply is held with `asks_owner`, at any confidence.
+signal: the reply is held with `asks_owner`.
 
 Gemini can split one answer over several parts, so the text of all parts is
-joined, without its thoughts. An answer with no text, or with a missing or broken
-confidence line (a cut answer), has no confidence, so it is held. The same goes for
-a garbled one: letters that are neither Latin nor Arabic, or a leaked `_thought`.
+joined, without its thoughts. An answer that is empty, cut off (a non-`STOP`
+`finish_reason`), or garbled (letters that are neither Latin nor Arabic, or a
+leaked `_thought`), sets `bad_reply` and is held.
 
 ## Request flow — WhatsApp webhook
 
@@ -275,7 +275,7 @@ sequenceDiagram
     Note over BG: agent off, or paused here — stop, the message is only saved
     BG->>DB: load full conversation history
     BG->>L: run_agent(session, history, conversation_id)
-    L-->>BG: AgentReply (message, lines, confidence, price_mismatch, asks_owner)
+    L-->>BG: AgentReply (message, lines, bad_reply, price_mismatch, asks_owner)
     BG->>RL: is_rate_limited(conversation_id)
     RL->>Redis: INCR / EXPIRE
     alt Redis unreachable
@@ -288,10 +288,10 @@ sequenceDiagram
     BG->>DB: lock the conversation, read the pause again
     Note over BG: paused meanwhile — drop the reply and its order
     BG->>DB: save_quote if held or priced (auto_sent, or pending + hold_reason)
-    alt auto_sent (prices match, no question for the owner, rate limit ok, mode is not ask_always, confidence ≥ threshold)
+    alt auto_sent (no hold rule triggered)
         BG->>DB: save agent reply as Message
         BG->>W: send_message(...) (retried on network, 429, 5xx)
-    else pending (price_mismatch, asks_owner, rate limited, ask_always, or low/missing confidence)
+    else pending (bad_reply, price_mismatch, asks_owner, rate_limited, ask_always, careful_mode, or total_too_high)
         Note over BG: nothing sent — held in the review queue
     end
 ```
@@ -304,10 +304,11 @@ retried — see `docs/specs/2026-09-02-whatsapp-webhook-design.md` for the
 accepted gap and why. A failed send is retried up to 3 times inside
 `send_message`, then logged with the quote id.
 
-The price check, `ask_owner`, the rate limit, the agent mode and the confidence
-score are the guardrails.
-`balanced` uses `confidence_threshold` (70), `careful` uses 90, and `ask_always`
-holds everything.
+The clear hold rules (`bad_reply`, `price_mismatch`, `asks_owner`, `rate_limited`,
+`ask_always`, `careful_mode`, `total_too_high`) are the guardrails.
+`ask_always` holds every reply, `careful` holds every priced quote while letting
+questions through, and `balanced` auto-sends quotes up to `max_auto_quote_total`
+(if set).
 
 ## Request flow — owner approves a held reply
 
@@ -360,7 +361,7 @@ another reason, the order is kept.
 ## Settings and home
 
 The settings page reads and writes the business with
-`GET`/`PATCH /api/v1/auth/users/me` (name, `agent_enabled`, `agent_mode`).
+`GET`/`PATCH /api/v1/auth/users/me` (name, `agent_enabled`, `agent_mode`, `max_auto_quote_total`).
 `GET /api/v1/summary` gives the home page the held count, and the quotes sent
 and orders confirmed today (Algiers day), without the cancelled ones.
 The open dashboard polls `GET /api/v1/summary/changes` every 4 seconds and fetches again only what changed.

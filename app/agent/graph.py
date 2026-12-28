@@ -25,36 +25,11 @@ logger = logging.getLogger(__name__)
 
 MAX_TURNS = 8
 
-_CONFIDENCE_RE = re.compile(
-    r"\s*[*_]*CONFIDENCE\W*(\d{1,3})(?:\s*/\s*100)?\W*$", re.IGNORECASE
-)
-# What is left of that line when it is malformed, or cut anywhere ("CONF" at the end).
-_BROKEN_CONFIDENCE_RE = re.compile(
-    r"\s*[*_]*(?:CONFIDENCE.*|(?i:confidence)[\s*_]*[:=].*)"
-    r"|(?:(?:^|\n)[\s*_]*(?:C|CO|CON)|\s[*_]*CONF[IDENC]*)\s*$"
-)
-
-
-def _extract_confidence(text: str) -> tuple[str, int | None]:
-    """Splits the reply from the "CONFIDENCE: <0-100>" line the system prompt asks for.
-
-    None, which holds the reply, when the line is missing or malformed, or no text is left.
-    """
-    match = _CONFIDENCE_RE.search(text)
-    value = int(match.group(1)) if match else None
-    clean, broken = _BROKEN_CONFIDENCE_RE.subn("", text[: match.start()] if match else text)
-    clean = clean.strip()
-    if not clean or broken or value is None or value > 100:
-        return clean, None
-    return clean, value
-
 
 def _is_garbled(text: str) -> bool:
     """A glitch of the model: letters of another script, or a leaked "_thought" marker."""
     return "_thought" in text.lower() or any(
-        c.isalpha()
-        and c not in "ºªµʼ"
-        and not re.search("LATIN|ARABIC", unicodedata.name(c, ""))
+        c.isalpha() and c not in "ºªµʼ" and not re.search("LATIN|ARABIC", unicodedata.name(c, ""))
         for c in text
     )
 
@@ -62,6 +37,7 @@ def _is_garbled(text: str) -> bool:
 class AgentState(TypedDict):
     history: Annotated[list[types.Content], operator.add]
     lines: Annotated[list[PriceBreakdown], operator.add]
+    finish_reason: types.FinishReason | str | None
 
 
 def _function_calls(content: types.Content) -> list[types.FunctionCall]:
@@ -97,8 +73,13 @@ async def call_model(state: AgentState, config: RunnableConfig) -> dict:
         ),
     )
     # A blocked or stopped answer can come without a candidate or without content.
-    content = response.candidates[0].content if response.candidates else None
-    return {"history": [content or types.Content(role="model", parts=[])]}
+    candidate = response.candidates[0] if response.candidates else None
+    content = candidate.content if candidate else None
+    finish_reason = getattr(candidate, "finish_reason", None)
+    return {
+        "history": [content or types.Content(role="model", parts=[])],
+        "finish_reason": finish_reason,
+    }
 
 
 async def run_tools(state: AgentState, config: RunnableConfig) -> dict:
@@ -163,9 +144,10 @@ def _describe(lines: list[PriceBreakdown]) -> str:
 def _to_reply(state: AgentState) -> AgentReply:
     # An item priced again replaces its first price: a corrected quantity must not count twice.
     lines = list({line.item_id: line for line in state["lines"]}.values())
-    message, confidence = _extract_confidence(_text(state["history"][-1]))
-    if _is_garbled(message):
-        confidence = None
+    message = _text(state["history"][-1]).strip()
+    finish_reason = state.get("finish_reason")
+    cut = finish_reason is not None and finish_reason not in (types.FinishReason.STOP, "STOP")
+    bad_reply = not message or _is_garbled(message) or cut
     # A reply without a price is not a quote, even if the model priced something.
     if message and not gives_price(message, lines):
         lines = []
@@ -173,7 +155,7 @@ def _to_reply(state: AgentState) -> AgentReply:
         status="quote_ready" if lines else "needs_info",
         message=message,
         lines=lines,
-        confidence=confidence,
+        bad_reply=bad_reply,
         # Saved messages hold no tool calls, so any call found here is from this run.
         asks_owner=any(
             call.name == "ask_owner"
@@ -192,6 +174,7 @@ async def run_agent(
     initial_state: AgentState = {
         "history": history,
         "lines": [],
+        "finish_reason": None,
     }
     config = {
         "configurable": {
@@ -210,7 +193,7 @@ async def run_agent(
 
     last_quote = await sent_quotes(session, conversation_id) if conversation_id else []
     last_sent = [PriceBreakdown(**line) for quote in last_quote for line in quote.lines]
-    # No text: nothing to repair. It has no confidence, so it is held.
+    # No text: nothing to repair. bad_reply is True, so it is held.
     if not reply.message or prices_match(reply.message, reply.lines, last_sent):
         return reply
 

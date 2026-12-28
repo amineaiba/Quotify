@@ -96,8 +96,8 @@ No custom formulas. If a request does not fit, the agent sends it to the owner.
 - [ ] The AI reads the message, then code calculates the price (still on LangGraph)
 - [x] Code checks the price in the reply before it is sent
 - [x] Questions about discounts, delivery and other rules wait for the owner
-- [ ] Clear hold rules replace the confidence score, like "size missing" or
-      "total too high"
+- [x] Clear hold rules replace the confidence score, like "total too high" or
+      empty/garbled replies
 
 ### Phase 4: Real quote
 

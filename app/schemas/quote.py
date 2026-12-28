@@ -13,7 +13,6 @@ class QuoteListItem(BaseModel):
     conversation_id: uuid.UUID
     client: ClientOut
     draft_message: str
-    confidence: int | None
     status: QuoteStatus
     hold_reason: HoldReason | None
     lines: list[PriceBreakdown]

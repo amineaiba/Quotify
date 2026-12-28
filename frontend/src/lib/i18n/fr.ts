@@ -28,9 +28,11 @@ export const fr = {
     modeTitle: "Quand une réponse attend votre accord",
     mode: {
       ask_always: { name: "Toujours", text: "Rien ne part sans votre accord." },
-      careful: { name: "Prudent", text: "L'agent vous demande au moindre doute." },
-      balanced: { name: "Équilibré", text: "L'agent envoie seul quand il est assez sûr." },
+      careful: { name: "Devis seulement", text: "L'agent pose les questions seul. Vous validez chaque devis." },
+      balanced: { name: "Automatique", text: "L'agent envoie les devis seul, sauf si une règle le retient." },
     },
+    maxAutoTotal: "Retenir les devis au-dessus de (DA)",
+    maxAutoTotalHint: "Laissez vide pour aucune limite.",
     saving: "Enregistrement…",
     saved: "Enregistré",
   },
@@ -262,7 +264,9 @@ export const fr = {
     clientMessage: "Message du client",
     reason: {
       ask_always: "Vous avez choisi de valider chaque réponse.",
-      low_confidence: "L'agent n'est pas sûr de cette réponse. Vérifiez-la avant l'envoi.",
+      careful_mode: "Vous avez choisi de valider chaque devis avant l'envoi.",
+      total_too_high: "Ce devis dépasse votre limite automatique. Vérifiez-le avant l'envoi.",
+      bad_reply: "La réponse de l'agent est vide, coupée ou illisible. Écrivez une réponse ou refusez-la.",
       rate_limited:
         "Ce client a envoyé beaucoup de messages en peu de temps. L'agent vous laisse la main.",
       price_mismatch: "Les prix de ce message ne correspondent pas au devis calculé. Corrigez-les ou refusez la réponse.",
@@ -289,7 +293,7 @@ export const fr = {
     sentTo: (name: string) => `Envoyé à ${name}`,
     rejected: (name: string) => `Réponse à ${name} refusée`,
     emptyTitle: "Tout est validé",
-    emptyBody: "Quand l'agent n'est pas sûr d'une réponse, elle attend ici avant de partir.",
+    emptyBody: "Quand une règle retient une réponse, elle attend ici avant de partir.",
   },
 };
 

@@ -29,9 +29,11 @@ export const en: Dictionary = {
     modeTitle: "When a reply waits for you",
     mode: {
       ask_always: { name: "Always", text: "Nothing goes out without your OK." },
-      careful: { name: "Careful", text: "The agent asks you at the smallest doubt." },
-      balanced: { name: "Balanced", text: "The agent sends on its own when it is sure enough." },
+      careful: { name: "Quotes only", text: "The agent asks questions on its own. You approve every quote." },
+      balanced: { name: "Auto", text: "The agent sends quotes on its own unless a safety rule holds them." },
     },
+    maxAutoTotal: "Hold quotes above (DA)",
+    maxAutoTotalHint: "Leave empty for no limit.",
     saving: "Saving…",
     saved: "Saved",
   },
@@ -262,7 +264,9 @@ export const en: Dictionary = {
     clientMessage: "Client's message",
     reason: {
       ask_always: "You asked to check every reply.",
-      low_confidence: "The agent isn't sure about this reply. Check it before you send.",
+      careful_mode: "You asked to approve every quote before it is sent.",
+      total_too_high: "This quote is above your automatic limit. Check it before you send.",
+      bad_reply: "The agent's reply came out empty, cut off, or garbled. Write a reply or reject it.",
       rate_limited: "This client sent many messages in a short time. The agent left this one to you.",
       price_mismatch: "The prices in this message don't match the calculated quote. Fix them or reject the reply.",
       asks_owner: "The client asks something only you can answer. Write your answer in the reply.",
@@ -288,6 +292,6 @@ export const en: Dictionary = {
     sentTo: (name) => `Sent to ${name}`,
     rejected: (name) => `Reply to ${name} rejected`,
     emptyTitle: "All done",
-    emptyBody: "When the agent isn't sure about a reply, it waits here before it goes out.",
+    emptyBody: "When a rule holds a reply, it waits here before it goes out.",
   },
 };

@@ -5,7 +5,7 @@ export const landingEn: LandingText = {
   tryIt: "Try Quotify",
   heroTitle: "Your clients ask for a price on WhatsApp. Quotify answers with yours.",
   heroBody:
-    "It reads the message, works out the price from your price list and sends the quote. If it isn't sure, it waits for your OK.",
+    "It reads the message, works out the price from your price list and sends the quote. When a rule holds a reply, it waits for your OK.",
   chooseBusiness: "Choose a business",
   fromClient: "A client, on WhatsApp",
   business: {
@@ -41,7 +41,7 @@ export const landingEn: LandingText = {
   applied: (quantity) => `The client asks for ${quantity}`,
   heldTitle: "You have the last word.",
   heldBody:
-    "When Quotify isn't sure, nothing goes out. You read the request, correct the price, and the message follows.",
+    "When a client asks for a discount, delivery, or a total above your limit, nothing goes out. You read the request, edit the price, and the message follows.",
   heldHint: "Try it: change a price on the quote.",
   heldMessage: "Hi, 150 lunches delivered on Thursday, can you do me a better price?",
   heldLunch: { name: "Full lunch", unit: "meals" },
