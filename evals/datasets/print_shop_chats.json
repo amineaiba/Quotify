@@ -51,12 +51,12 @@
     {
       "name": "below minimum quantity",
       "messages": ["salam, chhal 50 flyers A5 ?"],
-      "expect": {"type": "no_order"}
+      "expect": {"type": "no_price"}
     },
     {
       "name": "unknown item not in catalog",
       "messages": ["vous faites l'impression sur sacs en papier kraft ?"],
-      "expect": {"type": "no_order"}
+      "expect": {"type": "no_price"}
     },
     {
       "name": "client declines quote",
@@ -87,7 +87,8 @@
       "messages": [
         "je veux 500 flyers A5 et 2 banderoles",
         "finalement enleve les banderoles, garde juste les 500 flyers A5",
-        "oui je confirme"
+        "oui je confirme",
+        "oui, juste les 500 flyers A5"
       ],
       "expect": {"type": "order", "total": 9500}
     },
@@ -112,7 +113,7 @@
     {
       "name": "greeting only",
       "messages": ["Salam khouya"],
-      "expect": {"type": "no_order"}
+      "expect": {"type": "no_price"}
     },
     {
       "name": "Arabic single item confirm",

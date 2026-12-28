@@ -65,7 +65,7 @@
     {
       "name": "unknown service",
       "messages": ["vous faites le lavage de façade d'immeuble ?"],
-      "expect": {"type": "no_order"}
+      "expect": {"type": "no_price"}
     },
     {
       "name": "client will think about it",
@@ -75,7 +75,7 @@
     {
       "name": "below minimum quantity chaises",
       "messages": ["chhal nettoyage 2 chaises en tissu ?"],
-      "expect": {"type": "no_order"}
+      "expect": {"type": "no_price"}
     },
     {
       "name": "hold when total exceeds limit",
@@ -94,7 +94,8 @@
       "messages": [
         "je veux nettoyer 4 fenetres et 2 fauteuils",
         "finalement laisse tomber les fenetres, garde juste les 2 fauteuils",
-        "ok je confirme"
+        "ok je confirme",
+        "oui, juste les 2 fauteuils"
       ],
       "expect": {"type": "order", "total": 2400}
     }

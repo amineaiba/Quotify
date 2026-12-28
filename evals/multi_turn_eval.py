@@ -59,6 +59,7 @@ def _record_repair(kwargs: dict) -> None:
 @dataclass
 class Result:
     held: list[Quote] = field(default_factory=list)
+    priced_sent: list[Quote] = field(default_factory=list)
     ordered: list[int] = field(default_factory=list)
 
 
@@ -82,10 +83,12 @@ def _check_expect(expect: dict, result: Result) -> tuple[bool, str]:
         return (result.ordered == [total] and not result.held), f"order of {total} DA"
     if kind == "held":
         reason = expect["reason"]
-        ok = bool(result.held) and str(result.held[-1].hold_reason) == reason and not result.ordered
-        return ok, f"held with reason {reason}"
+        ok = [str(q.hold_reason) for q in result.held] == [reason] and not result.ordered
+        return ok, f"one held reply with reason {reason}"
     if kind == "no_order":
         return (not result.ordered and not result.held), "no order and nothing held"
+    if kind == "no_price":
+        return (not result.ordered and not result.priced_sent), "no order and no priced quote sent"
     raise ValueError(f"Unknown expect type: {kind}")
 
 
@@ -134,6 +137,9 @@ async def run_case(business_id: uuid.UUID, suite_name: str, case: dict) -> bool:
                     )
                 )
             held = [q for q in quotes if q.status == QuoteStatus.pending]
+            result.priced_sent = [
+                q for q in quotes if q.status == QuoteStatus.auto_sent and q.lines
+            ]
             sent = SENT.pop(str(conversation_id), None)
             if sent:
                 out.append(f"agent: {sent}")
@@ -193,6 +199,9 @@ async def main(business_choice: str, case_filter: str | None, limit: int | None)
                 await session.commit()
 
     seconds = time.monotonic() - started
+    if not all_passed:
+        print("\nmulti_turn total: 0 cases matched")
+        return False
     print(f"\nmulti_turn total: {sum(all_passed)}/{len(all_passed)} passed in {seconds:.0f} s")
     return all(all_passed)
 
